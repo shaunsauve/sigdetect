@@ -7,6 +7,7 @@ set -euo pipefail
 
 DROPBOX="/Users/user/Library/CloudStorage/Dropbox"
 APK_DIR="build/app/outputs/apk/release"
+FLUTTER_APK_DIR="build/app/outputs/flutter-apk"
 PUBSPEC="pubspec.yaml"
 
 if [[ ! -d "$DROPBOX" ]]; then
@@ -28,6 +29,20 @@ VERSION=$(echo "$VERSION_LINE" | cut -d' ' -f2 | tr '+' 'b')
 
 echo "Building sigdetect v$VERSION..."
 flutter build apk --release --no-tree-shake-icons
+
+# Ensure the release directory exists
+mkdir -p "$APK_DIR"
+
+# Standardize: Always take the fresh app-release.apk and rename it locally
+# This fixes issues where Gradle renaming might be stale or Flutter builds to flutter-apk/
+FRESH_APK="$FLUTTER_APK_DIR/app-release.apk"
+TARGET_NAME="sigdetect-v$VERSION-rel.apk"
+TARGET_PATH="$APK_DIR/$TARGET_NAME"
+
+if [[ -f "$FRESH_APK" ]]; then
+  cp "$FRESH_APK" "$TARGET_PATH"
+  echo "Standardized fresh build to $TARGET_NAME"
+fi
 
 APK=$(find "$APK_DIR" -maxdepth 1 -name "sigdetect-v*-rel.apk" -print -quit)
 
@@ -52,6 +67,10 @@ if [[ ${#dest_matches[@]} -gt 1 ]]; then
     if $keep_first; then
       keep_first=false
       continue
+    fi
+    # Don't delete the file we are about to overwrite if it happens to be the same version
+    if [[ "$(basename "$old")" == "$TARGET_NAME" ]]; then
+       continue
     fi
     rm -f "$old"
     echo "Pruned old artifact: $(basename "$old")"

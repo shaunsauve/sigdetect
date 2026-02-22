@@ -1,7 +1,7 @@
 name: sigdetect
 description: "Find wireless devices by name using audio proximity feedback."
 publish_to: 'none'
-version: 1.0.0+89
+version: 1.0.0+108
 environment:
   sdk: ^3.10.7
 

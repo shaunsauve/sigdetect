@@ -21,15 +21,8 @@ class _MovingAverage {
   final int size;
   final List<int> _samples = [];
   _MovingAverage(this.size);
-  void add(int sample) { 
-    _samples.add(sample); 
-    if (_samples.length > size) _samples.removeAt(0); 
-  }
-  int get average { 
-    if (_samples.isEmpty) return 0; 
-    return (_samples.reduce((a, b) => a + b) / _samples.length).round(); 
-  }
-  int? get last => _samples.isEmpty ? null : _samples.last;
+  void add(int sample) { _samples.add(sample); if (_samples.length > size) _samples.removeAt(0); }
+  int get average { if (_samples.isEmpty) return 0; return (_samples.reduce((a, b) => a + b) / _samples.length).round(); }
 }
 
 class ScanUpdate {
@@ -64,6 +57,7 @@ class AppState extends ChangeNotifier {
   bool _speakerEnabled = true;
   bool _showCounters = false;
   bool _keepScreenOn = true;
+  bool _showConfigIcon = true;
   int _bleGracePeriod = 1;
   String? _selectedAudioDeviceId;
   
@@ -89,13 +83,14 @@ class AppState extends ChangeNotifier {
   DateTime? _bleCycleStartAt;
   DateTime? _wifiCycleStartAt;
 
-  final _bleIntervals = _MovingAverage(5);
-  final _wifiIntervals = _MovingAverage(5);
-  int _bleEstimatedInterval = 15;
-  int _wifiEstimatedInterval = 30;
+  final _bleIntervalsMs = _MovingAverage(5);
+  final _wifiIntervalsMs = _MovingAverage(5);
+  int _bleEstimatedIntervalMs = 15000;
+  int _wifiEstimatedIntervalMs = 30000;
 
   final List<ScanUpdate> _bleUpdateHistory = [];
   final List<ScanUpdate> _wifiUpdateHistory = [];
+  final List<BleDebugEvent> _bleDebugHistory = [];
 
   StreamSubscription? _bleSub;
   StreamSubscription? _wifiSub;
@@ -119,6 +114,7 @@ class AppState extends ChangeNotifier {
   bool get speakerEnabled => _speakerEnabled;
   bool get showCounters => _showCounters;
   bool get keepScreenOn => _keepScreenOn;
+  bool get showConfigIcon => _showConfigIcon;
   int get bleGracePeriod => _bleGracePeriod;
   List<ScannedDevice> get matchedDevices => List.unmodifiable(_matchedDevices);
   String? get error => _error; String? _error;
@@ -134,6 +130,7 @@ class AppState extends ChangeNotifier {
 
   List<ScanUpdate> get bleUpdateHistory => List.unmodifiable(_bleUpdateHistory);
   List<ScanUpdate> get wifiUpdateHistory => List.unmodifiable(_wifiUpdateHistory);
+  List<BleDebugEvent> get bleDebugHistory => List.unmodifiable(_bleDebugHistory);
 
   List<String> _prepHistory(String key) {
     final list = _prefs?.getStringList(key) ?? [];
@@ -148,8 +145,9 @@ class AppState extends ChangeNotifier {
   DateTime? get wifiLastMatchAt => _wifiLastMatchAt;
   DateTime? get bleCycleStartAt => _bleCycleStartAt;
   DateTime? get wifiCycleStartAt => _wifiCycleStartAt;
-  int get bleCycleDuration => _bleEstimatedInterval;
-  int get wifiCycleDuration => _wifiEstimatedInterval;
+  
+  int get bleCycleDurationMs => _bleEstimatedIntervalMs;
+  int get wifiCycleDurationMs => _wifiEstimatedIntervalMs;
   
   int get bleMatchedCount => _matchedDevices.where((d) => d.source == DeviceSource.ble).length;
   int get wifiMatchedCount => _matchedDevices.where((d) => d.source == DeviceSource.wifi).length;
@@ -176,8 +174,11 @@ class AppState extends ChangeNotifier {
     _proximityEnabled = _prefs?.getBool('proximity_enabled') ?? false;
     _showCounters = _prefs?.getBool('show_counters') ?? false;
     _keepScreenOn = _prefs?.getBool('keep_screen_on') ?? true;
+    _showConfigIcon = _prefs?.getBool('show_config_icon') ?? true;
+    _speakerEnabled = _prefs?.getBool('speaker_enabled') ?? true;
     _bleGracePeriod = _prefs?.getInt('ble_grace_period') ?? 1;
     _searchHistory = SearchHistory(_prefs!);
+    _audioEngine.enabled = _speakerEnabled;
     final count = (_prefs!.getInt('ann_invocation_count') ?? 0) + 1; _prefs!.setInt('ann_invocation_count', count);
     var installId = _prefs!.getString('ann_install_id');
     if (installId == null) { installId = AnnouncementService.generateInstallId(); _prefs!.setString('ann_install_id', installId); }
@@ -198,9 +199,18 @@ class AppState extends ChangeNotifier {
     } catch (_) {}
   }
 
-  void _bindBleDebug() { _bleDebugSub = _bleScanner.debugEvents.listen((event) { notifyListeners(); }); }
+  void _bindBleDebug() { 
+    _bleDebugSub = _bleScanner.debugEvents.listen((event) { 
+      _bleDebugHistory.insert(0, event);
+      if (_bleDebugHistory.length > 50) _bleDebugHistory.removeLast();
+      notifyListeners(); 
+    }); 
+  }
+  
   void setShowCounters(bool value) { _showCounters = value; _prefs?.setBool('show_counters', value); notifyListeners(); }
   void setKeepScreenOn(bool value) { _keepScreenOn = value; _prefs?.setBool('keep_screen_on', value); _updateWakelock(); notifyListeners(); }
+  void setConfigIconVisible(bool value) { _showConfigIcon = value; _prefs?.setBool('show_config_icon', value); notifyListeners(); }
+  void setSpeakerEnabled(bool value) { _speakerEnabled = value; _prefs?.setBool('speaker_enabled', value); _audioEngine.enabled = value; notifyListeners(); }
   void _updateWakelock() { if (_scanning && _keepScreenOn) { WakelockPlus.enable(); } else { WakelockPlus.disable(); } }
   void setBleGracePeriod(int value) { _bleGracePeriod = value.clamp(0, 10); _prefs?.setInt('ble_grace_period', _bleGracePeriod); _bleScanner.setGracePeriod(_bleGracePeriod); notifyListeners(); }
   void setQuery(String value) { _query = value; _prefs?.setString('query', value); notifyListeners(); }
@@ -220,7 +230,7 @@ class AppState extends ChangeNotifier {
 
   void setScanType(ScanType value) { _scanType = value; notifyListeners(); }
   void setAppMode(AppMode value) { _appMode = value; if (_appMode == AppMode.basic) { _audioEngine.stopPulse(); } notifyListeners(); }
-  void toggleSpeaker() { _speakerEnabled = !_speakerEnabled; _audioEngine.enabled = _speakerEnabled; notifyListeners(); }
+  void toggleSpeaker() { setSpeakerEnabled(!_speakerEnabled); }
 
   void toggleTracking(String deviceId) {
     if (_selectedAudioDeviceId == deviceId) { _selectedAudioDeviceId = null; _audioEngine.stopPulse(); }
@@ -266,14 +276,13 @@ class AppState extends ChangeNotifier {
     if (_scanType == ScanType.ble || _scanType == ScanType.both) {
       _bleSub = _bleScanner.results.listen((devices) {
         if (_bleCycleStartAt != null) {
-          final int elapsed = DateTime.now().difference(_bleCycleStartAt!).inSeconds;
-          if (elapsed >= 1) {
-            _bleIntervals.add(elapsed);
-            // Weighted: 70% last interval, 30% average
-            _bleEstimatedInterval = ((elapsed * 0.7) + (_bleIntervals.average * 0.3)).round().clamp(1, 60);
+          final int elapsedMs = DateTime.now().difference(_bleCycleStartAt!).inMilliseconds;
+          if (elapsedMs > 100) {
+            _bleIntervalsMs.add(elapsedMs);
+            _bleEstimatedIntervalMs = ((elapsedMs * 0.7) + (_bleIntervalsMs.average * 0.3)).round().clamp(100, 60000);
           }
         }
-        _bleCycleStartAt = DateTime.now(); // RESET on every result for accuracy
+        _bleCycleStartAt = DateTime.now();
         _bleDevices = devices; 
         _processResults(source: DeviceSource.ble);
       });
@@ -288,13 +297,13 @@ class AppState extends ChangeNotifier {
     if (_scanType == ScanType.wifi || _scanType == ScanType.both) {
       _wifiSub = _wifiScanner.results.listen((devices) {
         if (_wifiCycleStartAt != null) {
-          final int elapsed = DateTime.now().difference(_wifiCycleStartAt!).inSeconds;
-          if (elapsed >= 1) {
-            _wifiIntervals.add(elapsed);
-            _wifiEstimatedInterval = ((elapsed * 0.7) + (_wifiIntervals.average * 0.3)).round().clamp(1, 120);
+          final int elapsedMs = DateTime.now().difference(_wifiCycleStartAt!).inMilliseconds;
+          if (elapsedMs > 500) {
+            _wifiIntervalsMs.add(elapsedMs);
+            _wifiEstimatedIntervalMs = ((elapsedMs * 0.7) + (_wifiIntervalsMs.average * 0.3)).round().clamp(500, 120000);
           }
         }
-        _wifiCycleStartAt = DateTime.now(); // RESET on every result
+        _wifiCycleStartAt = DateTime.now();
         _wifiDevices = devices; 
         _processResults(source: DeviceSource.wifi);
       });
@@ -347,13 +356,7 @@ class AppState extends ChangeNotifier {
     _updateSmoothing(effectiveMatched); _handleAudioEvents(matchResult);
     _matchedDevices = effectiveMatched.map((d) {
       final smoothed = _smoothedRssi[d.id] ?? d.rssi.toDouble();
-      return ScannedDevice(
-        name: d.name,
-        id: d.id,
-        rssi: smoothed.toInt(),
-        source: d.source,
-        frequency: d.frequency,
-      );
+      return ScannedDevice(name: d.name, id: d.id, rssi: smoothed.toInt(), source: d.source, frequency: d.frequency);
     }).toList();
     notifyListeners();
   }
@@ -392,8 +395,10 @@ class AppState extends ChangeNotifier {
     _query = ''; _wifiQuery = ''; _bleQuery = '';
     _useSeparateQueries = false; _showFilterInBasic = false;
     _basicEnabled = true; _proximityEnabled = false;
-    _scanType = ScanType.both; _speakerEnabled = true;
+    _scanType = ScanType.both;
     _showCounters = false; _keepScreenOn = true;
+    _showConfigIcon = true;
+    setSpeakerEnabled(true);
     _bleGracePeriod = 1;
     notifyListeners();
   }
