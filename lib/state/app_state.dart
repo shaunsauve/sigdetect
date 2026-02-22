@@ -1,0 +1,425 @@
+import 'dart:async';
+import 'package:device_info_plus/device_info_plus.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:wifi_scan/wifi_scan.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
+import '../models/scanned_device.dart';
+import '../models/match_result.dart';
+import '../models/announcement.dart';
+import '../services/ble_scanner.dart';
+import '../services/wifi_scanner.dart';
+import '../services/match_engine.dart';
+import '../services/permission_handler.dart';
+import '../services/audio_engine.dart';
+import '../services/search_history.dart';
+import '../services/announcement_service.dart';
+
+class _MovingAverage {
+  final int size;
+  final List<int> _samples = [];
+  _MovingAverage(this.size);
+  void add(int sample) { 
+    _samples.add(sample); 
+    if (_samples.length > size) _samples.removeAt(0); 
+  }
+  int get average { 
+    if (_samples.isEmpty) return 0; 
+    return (_samples.reduce((a, b) => a + b) / _samples.length).round(); 
+  }
+  int? get last => _samples.isEmpty ? null : _samples.last;
+}
+
+class ScanUpdate {
+  final DateTime timestamp;
+  final int matched;
+  final int total;
+  ScanUpdate({required this.timestamp, required this.matched, required this.total});
+}
+
+class AppState extends ChangeNotifier {
+  final _bleScanner = BleScanner();
+  final _wifiScanner = WifiScanner();
+  final _matchEngine = MatchEngine();
+  final _permissionHandler = ScanPermissionHandler();
+  final _audioEngine = AudioEngine();
+  SharedPreferences? _prefs;
+  SearchHistory? _searchHistory;
+  Announcement? _announcement;
+  String? _androidManufacturer;
+  String? _androidModel;
+  int? _androidSdkInt;
+
+  String _query = '';
+  String _wifiQuery = '';
+  String _bleQuery = '';
+  bool _useSeparateQueries = false;
+  bool _showFilterInBasic = false;
+
+  ScanType _scanType = ScanType.both;
+  AppMode _appMode = AppMode.basic;
+  bool _scanning = false;
+  bool _speakerEnabled = true;
+  bool _showCounters = false;
+  bool _keepScreenOn = true;
+  int _bleGracePeriod = 1;
+  String? _selectedAudioDeviceId;
+  
+  bool _basicEnabled = true;
+  bool _proximityEnabled = false;
+
+  bool _lastBlePassed = false;
+  bool _lastWifiPassed = false;
+  bool _lastSelectedDevicePresent = false;
+  
+  bool _blePassed = false;
+  bool _wifiPassed = false;
+  
+  List<ScannedDevice> _matchedDevices = [];
+  final Map<String, double> _smoothedRssi = {};
+  static const double _emaAlpha = 0.3;
+
+  List<ScannedDevice> _bleDevices = [];
+  List<ScannedDevice> _wifiDevices = [];
+  
+  DateTime? _bleLastMatchAt;
+  DateTime? _wifiLastMatchAt;
+  DateTime? _bleCycleStartAt;
+  DateTime? _wifiCycleStartAt;
+
+  final _bleIntervals = _MovingAverage(5);
+  final _wifiIntervals = _MovingAverage(5);
+  int _bleEstimatedInterval = 15;
+  int _wifiEstimatedInterval = 30;
+
+  final List<ScanUpdate> _bleUpdateHistory = [];
+  final List<ScanUpdate> _wifiUpdateHistory = [];
+
+  StreamSubscription? _bleSub;
+  StreamSubscription? _wifiSub;
+  StreamSubscription? _bleDebugSub;
+  Timer? _bleLoopTimer;
+  Timer? _bleFirstCallbackTimer;
+
+  AppState() { _initDeviceInfo(); _initPrefs(); _bindBleDebug(); _audioEngine.onPulse = () => notifyListeners(); }
+
+  // Getters
+  String get query => _query;
+  String get wifiQuery => _wifiQuery;
+  String get bleQuery => _bleQuery;
+  bool get useSeparateQueries => _useSeparateQueries;
+  bool get showFilterInBasic => _showFilterInBasic;
+  bool get basicEnabled => _basicEnabled;
+  bool get proximityEnabled => _proximityEnabled;
+  ScanType get scanType => _scanType;
+  AppMode get appMode => _appMode;
+  bool get scanning => _scanning;
+  bool get speakerEnabled => _speakerEnabled;
+  bool get showCounters => _showCounters;
+  bool get keepScreenOn => _keepScreenOn;
+  int get bleGracePeriod => _bleGracePeriod;
+  List<ScannedDevice> get matchedDevices => List.unmodifiable(_matchedDevices);
+  String? get error => _error; String? _error;
+  String? get selectedAudioDeviceId => _selectedAudioDeviceId;
+  DateTime get lastPulseTime => _audioEngine.lastPulseTime;
+  SearchHistory? get searchHistory => _searchHistory;
+  Announcement? get announcement => _announcement;
+  String? get liveConnectedWifiId => _wifiScanner.liveConnectedBssid;
+  
+  List<String> get wifiHistory => _prepHistory('wifi_history');
+  List<String> get bleHistory => _prepHistory('ble_history');
+  List<String> get combinedHistory => _prepHistory('combined_history');
+
+  List<ScanUpdate> get bleUpdateHistory => List.unmodifiable(_bleUpdateHistory);
+  List<ScanUpdate> get wifiUpdateHistory => List.unmodifiable(_wifiUpdateHistory);
+
+  List<String> _prepHistory(String key) {
+    final list = _prefs?.getStringList(key) ?? [];
+    final List<String> result = List.from(list);
+    if (!result.contains('*')) result.add('*');
+    return result;
+  }
+
+  bool get blePassed => _blePassed;
+  bool get wifiPassed => _wifiPassed;
+  DateTime? get bleLastMatchAt => _bleLastMatchAt;
+  DateTime? get wifiLastMatchAt => _wifiLastMatchAt;
+  DateTime? get bleCycleStartAt => _bleCycleStartAt;
+  DateTime? get wifiCycleStartAt => _wifiCycleStartAt;
+  int get bleCycleDuration => _bleEstimatedInterval;
+  int get wifiCycleDuration => _wifiEstimatedInterval;
+  
+  int get bleMatchedCount => _matchedDevices.where((d) => d.source == DeviceSource.ble).length;
+  int get wifiMatchedCount => _matchedDevices.where((d) => d.source == DeviceSource.wifi).length;
+  int get bleTotalCount => _bleDevices.length;
+  int get wifiTotalCount => _wifiDevices.length;
+
+  Future<void> _initDeviceInfo() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      final info = await DeviceInfoPlugin().androidInfo;
+      _androidManufacturer = info.manufacturer; _androidModel = info.model; _androidSdkInt = info.version.sdkInt;
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> _initPrefs() async {
+    _prefs = await SharedPreferences.getInstance();
+    _query = _prefs?.getString('query') ?? '';
+    _wifiQuery = _prefs?.getString('wifi_query') ?? '';
+    _bleQuery = _prefs?.getString('ble_query') ?? '';
+    _useSeparateQueries = _prefs?.getBool('use_separate_queries') ?? false;
+    _showFilterInBasic = _prefs?.getBool('show_filter_in_basic') ?? false;
+    _basicEnabled = _prefs?.getBool('basic_enabled') ?? true;
+    _proximityEnabled = _prefs?.getBool('proximity_enabled') ?? false;
+    _showCounters = _prefs?.getBool('show_counters') ?? false;
+    _keepScreenOn = _prefs?.getBool('keep_screen_on') ?? true;
+    _bleGracePeriod = _prefs?.getInt('ble_grace_period') ?? 1;
+    _searchHistory = SearchHistory(_prefs!);
+    final count = (_prefs!.getInt('ann_invocation_count') ?? 0) + 1; _prefs!.setInt('ann_invocation_count', count);
+    var installId = _prefs!.getString('ann_install_id');
+    if (installId == null) { installId = AnnouncementService.generateInstallId(); _prefs!.setString('ann_install_id', installId); }
+    notifyListeners(); _checkAnnouncement(installId, count);
+  }
+
+  Future<void> _checkAnnouncement(String installId, int invocationCount) async {
+    try {
+      final searches = _searchHistory?.entries.map((e) => e.query).toList() ?? [];
+      final result = await AnnouncementService.checkForAnnouncement(installationId: installId, invocationCount: invocationCount, searches: searches);
+      if (result != null) {
+        _announcement = result; _prefs?.setString('ann_cached_html', result.html); _prefs?.setBool('ann_cached_show_dialog', result.showDialog);
+      } else {
+        final cachedHtml = _prefs?.getString('ann_cached_html');
+        if (cachedHtml != null) { _announcement = Announcement(html: cachedHtml, showDialog: _prefs?.getBool('ann_cached_show_dialog') ?? false); }
+      }
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  void _bindBleDebug() { _bleDebugSub = _bleScanner.debugEvents.listen((event) { notifyListeners(); }); }
+  void setShowCounters(bool value) { _showCounters = value; _prefs?.setBool('show_counters', value); notifyListeners(); }
+  void setKeepScreenOn(bool value) { _keepScreenOn = value; _prefs?.setBool('keep_screen_on', value); _updateWakelock(); notifyListeners(); }
+  void _updateWakelock() { if (_scanning && _keepScreenOn) { WakelockPlus.enable(); } else { WakelockPlus.disable(); } }
+  void setBleGracePeriod(int value) { _bleGracePeriod = value.clamp(0, 10); _prefs?.setInt('ble_grace_period', _bleGracePeriod); _bleScanner.setGracePeriod(_bleGracePeriod); notifyListeners(); }
+  void setQuery(String value) { _query = value; _prefs?.setString('query', value); notifyListeners(); }
+  void setWifiQuery(String value) { _wifiQuery = value; _prefs?.setString('wifi_query', value); notifyListeners(); }
+  void setBleQuery(String value) { _bleQuery = value; _prefs?.setString('ble_query', value); notifyListeners(); }
+  void setUseSeparateQueries(bool value) { _useSeparateQueries = value; _prefs?.setBool('use_separate_queries', value); notifyListeners(); }
+  void setShowFilterInBasic(bool value) { _showFilterInBasic = value; _prefs?.setBool('show_filter_in_basic', value); notifyListeners(); }
+  
+  void setBasicEnabled(bool value) {
+    if (!value && !_proximityEnabled) return;
+    _basicEnabled = value; _prefs?.setBool('basic_enabled', value); notifyListeners();
+  }
+  void setProximityEnabled(bool value) {
+    if (!value && !_basicEnabled) return;
+    _proximityEnabled = value; _prefs?.setBool('proximity_enabled', value); notifyListeners();
+  }
+
+  void setScanType(ScanType value) { _scanType = value; notifyListeners(); }
+  void setAppMode(AppMode value) { _appMode = value; if (_appMode == AppMode.basic) { _audioEngine.stopPulse(); } notifyListeners(); }
+  void toggleSpeaker() { _speakerEnabled = !_speakerEnabled; _audioEngine.enabled = _speakerEnabled; notifyListeners(); }
+
+  void toggleTracking(String deviceId) {
+    if (_selectedAudioDeviceId == deviceId) { _selectedAudioDeviceId = null; _audioEngine.stopPulse(); }
+    else { _selectedAudioDeviceId = deviceId; final smoothed = _smoothedRssi[deviceId]?.toInt(); if (smoothed != null) { _audioEngine.stopPulse(); _audioEngine.updatePulse(smoothed); } }
+    notifyListeners();
+  }
+
+  void _saveHistory(String key, String value) {
+    if (value.isEmpty || value == '*') return;
+    final list = _prefs?.getStringList(key) ?? [];
+    list.remove(value);
+    list.insert(0, value);
+    if (list.length > 3) list.removeLast();
+    _prefs?.setStringList(key, list);
+  }
+
+  Future<void> startScan() async {
+    _error = null;
+    if (_useSeparateQueries) {
+      _saveHistory('wifi_history', _wifiQuery);
+      _saveHistory('ble_history', _bleQuery);
+    } else {
+      _saveHistory('combined_history', _query);
+    }
+    
+    final granted = await _permissionHandler.ensurePermissions(_scanType);
+    if (!granted) {
+      final permanent = await _permissionHandler.anyPermanentlyDenied(_scanType);
+      _error = permanent ? 'Permissions permanently denied. Open Settings.' : 'Permissions not granted.';
+      notifyListeners(); return;
+    }
+    _scanning = true; _matchEngine.reset();
+    _bleDevices = []; _wifiDevices = [];
+    _blePassed = false; _wifiPassed = false; 
+    _lastBlePassed = false; _lastWifiPassed = false; _lastSelectedDevicePresent = false;
+    _bleLastMatchAt = null; _wifiLastMatchAt = null; _bleCycleStartAt = DateTime.now(); _wifiCycleStartAt = DateTime.now();
+    _bleUpdateHistory.clear(); _wifiUpdateHistory.clear();
+    _matchedDevices = []; _smoothedRssi.clear(); _selectedAudioDeviceId = null;
+    _audioEngine.enabled = _speakerEnabled;
+    _updateWakelock();
+    notifyListeners();
+
+    if (_scanType == ScanType.ble || _scanType == ScanType.both) {
+      _bleSub = _bleScanner.results.listen((devices) {
+        if (_bleCycleStartAt != null) {
+          final int elapsed = DateTime.now().difference(_bleCycleStartAt!).inSeconds;
+          if (elapsed >= 1) {
+            _bleIntervals.add(elapsed);
+            // Weighted: 70% last interval, 30% average
+            _bleEstimatedInterval = ((elapsed * 0.7) + (_bleIntervals.average * 0.3)).round().clamp(1, 60);
+          }
+        }
+        _bleCycleStartAt = DateTime.now(); // RESET on every result for accuracy
+        _bleDevices = devices; 
+        _processResults(source: DeviceSource.ble);
+      });
+      _bleLoopTimer?.cancel();
+      _bleLoopTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+        if (_scanning && (_scanType == ScanType.ble || _scanType == ScanType.both)) {
+          _bleScanner.startScan(gracePeriodSeconds: _bleGracePeriod);
+        }
+      });
+      await _bleScanner.startScan(gracePeriodSeconds: _bleGracePeriod);
+    }
+    if (_scanType == ScanType.wifi || _scanType == ScanType.both) {
+      _wifiSub = _wifiScanner.results.listen((devices) {
+        if (_wifiCycleStartAt != null) {
+          final int elapsed = DateTime.now().difference(_wifiCycleStartAt!).inSeconds;
+          if (elapsed >= 1) {
+            _wifiIntervals.add(elapsed);
+            _wifiEstimatedInterval = ((elapsed * 0.7) + (_wifiIntervals.average * 0.3)).round().clamp(1, 120);
+          }
+        }
+        _wifiCycleStartAt = DateTime.now(); // RESET on every result
+        _wifiDevices = devices; 
+        _processResults(source: DeviceSource.wifi);
+      });
+      await _wifiScanner.startScan();
+    }
+  }
+
+  bool _isMatch(String deviceName, String query) {
+    if (query.isEmpty) return false;
+    if (query == '*') return true;
+    return deviceName.toLowerCase().contains(query.toLowerCase());
+  }
+
+  void _processResults({DeviceSource? source}) {
+    final allDevices = [..._bleDevices, ..._wifiDevices];
+    final String wifiQ = _useSeparateQueries ? _wifiQuery : _query;
+    final String bleQ = _useSeparateQueries ? _bleQuery : _query;
+    final wifiMatches = allDevices.where((d) => d.source == DeviceSource.wifi && _isMatch(d.name, wifiQ)).toList();
+    final bleMatches = allDevices.where((d) => d.source == DeviceSource.ble && _isMatch(d.name, bleQ)).toList();
+    final now = DateTime.now();
+
+    if (source == DeviceSource.ble || source == null) {
+      _bleUpdateHistory.insert(0, ScanUpdate(timestamp: now, matched: bleMatches.length, total: _bleDevices.length));
+      if (_bleUpdateHistory.length > 5) _bleUpdateHistory.removeLast();
+
+      if (bleMatches.isNotEmpty) { _bleLastMatchAt = now; _blePassed = true; }
+      else if (source == DeviceSource.ble) {
+        final secondsSinceMatch = _bleLastMatchAt == null ? 999 : now.difference(_bleLastMatchAt!).inSeconds;
+        if (secondsSinceMatch > _bleGracePeriod) { _blePassed = false; }
+      }
+    }
+    if (source == DeviceSource.wifi || source == null) {
+      _wifiUpdateHistory.insert(0, ScanUpdate(timestamp: now, matched: wifiMatches.length, total: _wifiDevices.length));
+      if (_wifiUpdateHistory.length > 5) _wifiUpdateHistory.removeLast();
+
+      if (wifiMatches.isNotEmpty) { _wifiLastMatchAt = now; _wifiPassed = true; }
+      else if (source == DeviceSource.wifi) { _wifiPassed = false; }
+    }
+
+    final matchResult = MatchResult(matched: [...bleMatches, ...wifiMatches], discovered: [], lost: []);
+    List<ScannedDevice> effectiveMatched;
+    if (_appMode == AppMode.metalDetector) { effectiveMatched = matchResult.matched; }
+    else {
+      final List<ScannedDevice> results = [];
+      if (_blePassed) results.addAll(bleMatches);
+      if (_wifiPassed) results.addAll(wifiMatches);
+      effectiveMatched = results;
+    }
+
+    _updateSmoothing(effectiveMatched); _handleAudioEvents(matchResult);
+    _matchedDevices = effectiveMatched.map((d) {
+      final smoothed = _smoothedRssi[d.id] ?? d.rssi.toDouble();
+      return ScannedDevice(
+        name: d.name,
+        id: d.id,
+        rssi: smoothed.toInt(),
+        source: d.source,
+        frequency: d.frequency,
+      );
+    }).toList();
+    notifyListeners();
+  }
+
+  void _updateSmoothing(List<ScannedDevice> matched) {
+    for (var device in matched) {
+      final current = device.rssi.toDouble(); final prev = _smoothedRssi[device.id] ?? current;
+      _smoothedRssi[device.id] = (current * _emaAlpha) + (prev * (1 - _emaAlpha));
+    }
+    final currentIds = matched.map((d) => d.id).toSet();
+    _smoothedRssi.removeWhere((id, _) => !currentIds.contains(id));
+  }
+
+  void _handleAudioEvents(MatchResult result) {
+    if (_appMode == AppMode.basic) {
+      _audioEngine.stopPulse();
+      if (_lastBlePassed != _blePassed) { if (_blePassed) _audioEngine.playDiscovery(); else _audioEngine.playLoss(); }
+      _lastBlePassed = _blePassed;
+      if (_lastWifiPassed != _wifiPassed) { if (_wifiPassed) _audioEngine.playDiscovery(); else _audioEngine.playLoss(); }
+      _lastWifiPassed = _wifiPassed;
+      return;
+    }
+    if (_selectedAudioDeviceId != null) {
+      final isNowPresent = result.matched.any((d) => d.id == _selectedAudioDeviceId);
+      if (isNowPresent && !_lastSelectedDevicePresent) { _audioEngine.playDiscovery(); }
+      else if (!isNowPresent && _lastSelectedDevicePresent) { _audioEngine.playLoss(); }
+      _lastSelectedDevicePresent = isNowPresent;
+      if (isNowPresent) {
+        final device = result.matched.firstWhere((d) => d.id == _selectedAudioDeviceId);
+        final smoothed = _smoothedRssi[device.id]?.toInt() ?? device.rssi; _audioEngine.updatePulse(smoothed);
+      } else { _audioEngine.stopPulse(); }
+    } else { _audioEngine.stopPulse(); _lastSelectedDevicePresent = false; }
+  }
+
+  void resetToDefaults() {
+    _query = ''; _wifiQuery = ''; _bleQuery = '';
+    _useSeparateQueries = false; _showFilterInBasic = false;
+    _basicEnabled = true; _proximityEnabled = false;
+    _scanType = ScanType.both; _speakerEnabled = true;
+    _showCounters = false; _keepScreenOn = true;
+    _bleGracePeriod = 1;
+    notifyListeners();
+  }
+
+  void softRestart() {
+    _matchEngine.reset(); _blePassed = false; _wifiPassed = false; 
+    _lastBlePassed = false; _lastWifiPassed = false; _lastSelectedDevicePresent = false;
+    _bleLastMatchAt = null; _wifiLastMatchAt = null;
+    _bleCycleStartAt = DateTime.now(); _wifiCycleStartAt = DateTime.now();
+    _bleUpdateHistory.clear(); _wifiUpdateHistory.clear();
+    _matchedDevices = []; _smoothedRssi.clear(); _selectedAudioDeviceId = null; _error = null;
+    notifyListeners();
+  }
+
+  Future<void> stopScan() async {
+    _bleLoopTimer?.cancel(); _bleLoopTimer = null;
+    await _bleScanner.stopScan(); await _wifiScanner.stopScan();
+    await _bleSub?.cancel(); await _wifiSub?.cancel();
+    _bleSub = null; _wifiSub = null; _scanning = false;
+    _appMode = AppMode.basic;
+    _matchedDevices = []; _matchEngine.reset(); _audioEngine.stopPulse();
+    _smoothedRssi.clear(); _selectedAudioDeviceId = null;
+    _updateWakelock();
+    notifyListeners();
+  }
+
+  @override
+  void dispose() { _bleDebugSub?.cancel(); _bleLoopTimer?.cancel(); _bleScanner.dispose(); _wifiScanner.dispose(); _audioEngine.dispose(); super.dispose(); }
+}

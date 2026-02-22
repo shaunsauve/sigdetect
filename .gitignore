@@ -1,0 +1,89 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.buildlog/
+.history
+.svn/
+.idea/
+*.iml
+
+# IntelliJ related
+*.ipr
+*.iws
+.idea/
+
+# The .vscode/ directory contains launch.json, which determines how a
+# project is launched. It's often useful to share this file with other
+# developers. In that case, you should check it in.
+# .vscode/
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+/build/
+
+# Symbol lookup and code completion files
+.tags*
+
+# Android related
+**/android/app/src/main/res/generated
+**/android/local.properties
+**/android/Flutter/build
+**/android/Flutter/flutter-plugins
+**/android/Flutter/flutter-plugins-dependencies
+**/android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
+
+# iOS related
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/flutter_export_environment.sh
+**/ios/Flutter/App.framework
+**/ios/Flutter/Flutter.framework
+**/ios/Flutter/GeneratedPluginRegistrant.h
+**/ios/Flutter/GeneratedPluginRegistrant.m
+**/ios/Runner/GeneratedPluginRegistrant.h
+**/ios/Runner/GeneratedPluginRegistrant.m
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/Flash.xcworkspace
+**/ios/Flash.xcodeproj/project.xcworkspace
+**/ios/Flash.xcodeproj/xcuserdata
+**/ios/Flash.xcworkspace/xcuserdata
+**/ios/Flash.xcodeproj/project.xcworkspace/xcuserdata
+**/ios/Flash.xcworkspace/xcuserdata/
+**/ios/Flash.xcodeproj/project.xcworkspace/xcuserdata/
+**/ios/Flash.xcworkspace/project.xcworkspace
+**/ios/Flash.xcodeproj/project.xcworkspace
+**/ios/Flash.xcworkspace/xcuserdata/
+**/ios/Flash.xcodeproj/xcuserdata/
+**/ios/Flash.xcworkspace/project.xcworkspace/
+**/ios/Flash.xcodeproj/project.xcworkspace/
+**/ios/Runner.xcworkspace
+**/ios/Runner.xcodeproj/project.xcworkspace
+**/ios/Runner.xcodeproj/xcuserdata
+**/ios/Runner.xcworkspace/xcuserdata
+**/ios/Runner.xcworkspace/project.xcworkspace
+**/ios/Runner.xcodeproj/project.xcworkspace
+**/ios/Runner.xcworkspace/xcuserdata/
+**/ios/Runner.xcodeproj/xcuserdata/
+**/ios/Runner.xcworkspace/project.xcworkspace/
+**/ios/Runner.xcodeproj/project.xcworkspace/
+
+# macOS related
+**/macos/Flutter/ephemeral/
+**/macos/Pods/
+
+# Web related
+**/web/index.html
+
+# Tests
+/test_cache/
