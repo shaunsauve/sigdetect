@@ -62,15 +62,29 @@ class _BleTestScreenState extends State<BleTestScreen> {
                 onPressed: () {
                   if (_isLoggingActive) {
                     state.stopScan();
+                    setState(() => _isLoggingActive = false);
                   } else {
+                    if (!state.isBluetoothOn) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Bluetooth is off. Enable it in system settings.'), backgroundColor: Colors.redAccent),
+                      );
+                      return;
+                    }
                     state.startScan();
+                    setState(() => _isLoggingActive = true);
                   }
-                  setState(() {
-                    _isLoggingActive = !_isLoggingActive;
-                  });
                 },
               ),
             ),
+            if (!state.isBluetoothOn)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(children: [
+                  const Icon(Icons.bluetooth_disabled, color: Colors.redAccent, size: 16),
+                  const SizedBox(width: 8),
+                  const Text('Bluetooth is off', style: TextStyle(color: Colors.redAccent, fontSize: 13)),
+                ]),
+              ),
             const SizedBox(height: 24),
             const Text('BLE DEBUG LOG (Real-time)', style: TextStyle(color: Colors.white38, fontWeight: FontWeight.bold, letterSpacing: 1.2, fontSize: 11)),
             const SizedBox(height: 12),

@@ -91,6 +91,7 @@ class BleScanner {
 
       await FlutterBluePlus.startScan(
         timeout: const Duration(seconds: 15),
+        continuousUpdates: true,
         androidScanMode: AndroidScanMode.lowLatency,
       );
     } catch (e) {

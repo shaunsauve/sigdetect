@@ -20,6 +20,7 @@ class WifiScanner {
   Map<String, int> _lastEmitted = {};
   List<ScannedDevice> _lastScanDevices = [];
   ScannedDevice? _connectedLiveDevice;
+  bool _wifiEnabled = true;
   int? _configuredScanIntervalSeconds;
   DateTime? _lastScanRequestAt;
   DateTime? _lastScanResultsAt;
@@ -29,6 +30,7 @@ class WifiScanner {
   DateTime? lastFreshResults;
   DateTime? get lastScanObservedAt => _lastScanResultsAt;
   String? get liveConnectedBssid => _connectedLiveDevice?.id;
+  bool get wifiEnabled => _wifiEnabled;
   int? get expectedScanIntervalSeconds {
     final observed = _observedScanIntervalSeconds;
     if (observed != null) {
@@ -162,6 +164,16 @@ class WifiScanner {
   void _onRssiEvent(dynamic event) {
     if (event is! Map) return;
 
+    // WHY: Track WiFi adapter on/off from native. Force re-emit on change
+    // so AppState/UI can show hardware-off state immediately.
+    if (event.containsKey('wifiEnabled')) {
+      final enabled = event['wifiEnabled'] == true;
+      if (enabled != _wifiEnabled) {
+        _wifiEnabled = enabled;
+        _lastEmitted = {};
+      }
+    }
+
     final connected = event['connected'] == true;
     if (!connected) {
       _connectedLiveDevice = null;
@@ -226,6 +238,7 @@ class WifiScanner {
     _lastEmitted = {};
     _lastScanDevices = [];
     _connectedLiveDevice = null;
+    _wifiEnabled = true;
     _configuredScanIntervalSeconds = null;
     _lastScanRequestAt = null;
     _lastScanResultsAt = null;

@@ -58,6 +58,31 @@ Hobbyist or home user who wants to find where a Bluetooth device is, check if a 
 - User can go from app launch to proximity-beeping in under 15 seconds
 - Works on stock Android and iOS without root or special entitlements
 
+## Distribution Model
+
+### White-Label / Commercial
+Primary distribution is per-customer white-label APKs, sideloaded or built from a fork. Each customer gets a branded build that appears as their own app — no awareness of a generic version or other customers.
+
+**Varies per brand:**
+- App icon and app name (launcher + Play Store)
+- Play Store listing copy and assets
+- Announcement/help endpoint URL
+- Static help content (brand name, tagline, support contact, legal)
+- Commercial feature gates (debug panel, load/save config, hide config toggle)
+
+**Does not vary:**
+- In-app visual design (colors, layout, typography)
+- All core functionality (scan, modes, thresholds, audio, etc.)
+- Help dialog structure — identical shell, content from brand-specific URL
+
+### Free / Generic Edition
+May be distributed as "sigdetect" with commercial features disabled. 50/50 — the free brand config stays shippable but distribution is not guaranteed. If shipped, it's a fully functional app with the same UI, just without commercial-only features.
+
+### Deployment Scenarios
+1. **You build for customer** — swap brand config, build, ship APK
+2. **Customer forks and builds** — edit two files (brand config + Android properties), run normal Flutter build
+3. **Free distribution** — build with default config, no changes needed
+
 ## Future Possibilities
 - Signal strength history graph (RSSI over time)
 - Save favorite search strings for quick re-scan

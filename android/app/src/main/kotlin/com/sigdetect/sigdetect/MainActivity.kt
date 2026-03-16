@@ -61,6 +61,7 @@ class MainActivity : FlutterActivity() {
         val filter = IntentFilter().apply {
             addAction(WifiManager.RSSI_CHANGED_ACTION)
             addAction(WifiManager.NETWORK_STATE_CHANGED_ACTION)
+            addAction(WifiManager.WIFI_STATE_CHANGED_ACTION)
         }
 
         registerReceiver(receiver, filter)
@@ -77,27 +78,28 @@ class MainActivity : FlutterActivity() {
         val sink = wifiEventSink ?: return
         val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
         if (wifiManager == null || !wifiManager.isWifiEnabled) {
-            sink.success(mapOf("connected" to false))
+            sink.success(mapOf("connected" to false, "wifiEnabled" to false))
             return
         }
 
         val info = wifiManager.connectionInfo
         val bssid = info?.bssid
         if (info == null || info.networkId == -1 || bssid.isNullOrBlank() || bssid == "02:00:00:00:00:00") {
-            sink.success(mapOf("connected" to false))
+            sink.success(mapOf("connected" to false, "wifiEnabled" to true))
             return
         }
 
         val rawSsid = info.ssid ?: ""
         val ssid = rawSsid.removePrefix("\"").removeSuffix("\"")
         if (ssid.isBlank() || ssid == "<unknown ssid>") {
-            sink.success(mapOf("connected" to false))
+            sink.success(mapOf("connected" to false, "wifiEnabled" to true))
             return
         }
 
         sink.success(
             mapOf(
                 "connected" to true,
+                "wifiEnabled" to true,
                 "ssid" to ssid,
                 "bssid" to bssid,
                 "rssi" to info.rssi,

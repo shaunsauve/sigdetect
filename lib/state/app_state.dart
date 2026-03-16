@@ -41,6 +41,7 @@ class AppState extends ChangeNotifier {
   SharedPreferences? _prefs;
   SearchHistory? _searchHistory;
   Announcement? _announcement;
+  String? _announcementDismissedHtml;
   String? _androidManufacturer;
   String? _androidModel;
   int? _androidSdkInt;
@@ -50,6 +51,10 @@ class AppState extends ChangeNotifier {
   String _bleQuery = '';
   bool _useSeparateQueries = false;
   bool _showFilterInBasic = false;
+
+  int _signalThreshold = 0;
+  int _wifiThreshold = 0;
+  int _bleThreshold = 0;
 
   ScanType _scanType = ScanType.both;
   AppMode _appMode = AppMode.basic;
@@ -91,14 +96,18 @@ class AppState extends ChangeNotifier {
   final List<ScanUpdate> _bleUpdateHistory = [];
   final List<ScanUpdate> _wifiUpdateHistory = [];
   final List<BleDebugEvent> _bleDebugHistory = [];
+  final Map<String, DateTime> _lastAboveThresholdAt = {};
+  Set<String> _aboveThresholdIds = {};
 
   StreamSubscription? _bleSub;
   StreamSubscription? _wifiSub;
   StreamSubscription? _bleDebugSub;
+  StreamSubscription? _bleAdapterSub;
+  BluetoothAdapterState _bleAdapterState = BluetoothAdapterState.unknown;
   Timer? _bleLoopTimer;
   Timer? _bleFirstCallbackTimer;
 
-  AppState() { _initDeviceInfo(); _initPrefs(); _bindBleDebug(); _audioEngine.onPulse = () => notifyListeners(); }
+  AppState() { _initDeviceInfo(); _initPrefs(); _bindBleDebug(); _listenBleAdapterState(); _audioEngine.onPulse = () => notifyListeners(); }
 
   // Getters
   String get query => _query;
@@ -106,6 +115,16 @@ class AppState extends ChangeNotifier {
   String get bleQuery => _bleQuery;
   bool get useSeparateQueries => _useSeparateQueries;
   bool get showFilterInBasic => _showFilterInBasic;
+  int get signalThreshold => _signalThreshold;
+  int get wifiThreshold => _wifiThreshold;
+  int get bleThreshold => _bleThreshold;
+
+  int effectiveThreshold(DeviceSource source) {
+    if (_useSeparateQueries) {
+      return source == DeviceSource.wifi ? _wifiThreshold : _bleThreshold;
+    }
+    return _signalThreshold;
+  }
   bool get basicEnabled => _basicEnabled;
   bool get proximityEnabled => _proximityEnabled;
   ScanType get scanType => _scanType;
@@ -122,6 +141,8 @@ class AppState extends ChangeNotifier {
   DateTime get lastPulseTime => _audioEngine.lastPulseTime;
   SearchHistory? get searchHistory => _searchHistory;
   Announcement? get announcement => _announcement;
+  bool get hasNewAnnouncement => _announcement != null && _announcement!.showDialog && _announcement!.html.isNotEmpty && _announcement!.html != _announcementDismissedHtml;
+  void dismissAnnouncement() { if (_announcement != null) { _announcementDismissedHtml = _announcement!.html; _prefs?.setString('ann_dismissed_html', _announcement!.html); } }
   String? get liveConnectedWifiId => _wifiScanner.liveConnectedBssid;
   
   List<String> get wifiHistory => _prepHistory('wifi_history');
@@ -131,6 +152,9 @@ class AppState extends ChangeNotifier {
   List<ScanUpdate> get bleUpdateHistory => List.unmodifiable(_bleUpdateHistory);
   List<ScanUpdate> get wifiUpdateHistory => List.unmodifiable(_wifiUpdateHistory);
   List<BleDebugEvent> get bleDebugHistory => List.unmodifiable(_bleDebugHistory);
+  bool get isBluetoothOn => _bleAdapterState != BluetoothAdapterState.off;
+  bool get isWifiOn => _wifiScanner.wifiEnabled;
+  bool isEffectivelyAboveThreshold(String deviceId) => _aboveThresholdIds.contains(deviceId);
 
   List<String> _prepHistory(String key) {
     final list = _prefs?.getStringList(key) ?? [];
@@ -170,6 +194,9 @@ class AppState extends ChangeNotifier {
     _bleQuery = _prefs?.getString('ble_query') ?? '';
     _useSeparateQueries = _prefs?.getBool('use_separate_queries') ?? false;
     _showFilterInBasic = _prefs?.getBool('show_filter_in_basic') ?? false;
+    _signalThreshold = _prefs?.getInt('signal_threshold') ?? 0;
+    _wifiThreshold = _prefs?.getInt('wifi_threshold') ?? 0;
+    _bleThreshold = _prefs?.getInt('ble_threshold') ?? 0;
     _basicEnabled = _prefs?.getBool('basic_enabled') ?? true;
     _proximityEnabled = _prefs?.getBool('proximity_enabled') ?? false;
     _showCounters = _prefs?.getBool('show_counters') ?? false;
@@ -179,6 +206,7 @@ class AppState extends ChangeNotifier {
     _bleGracePeriod = _prefs?.getInt('ble_grace_period') ?? 1;
     _searchHistory = SearchHistory(_prefs!);
     _audioEngine.enabled = _speakerEnabled;
+    _announcementDismissedHtml = _prefs?.getString('ann_dismissed_html');
     final count = (_prefs!.getInt('ann_invocation_count') ?? 0) + 1; _prefs!.setInt('ann_invocation_count', count);
     var installId = _prefs!.getString('ann_install_id');
     if (installId == null) { installId = AnnouncementService.generateInstallId(); _prefs!.setString('ann_install_id', installId); }
@@ -199,12 +227,19 @@ class AppState extends ChangeNotifier {
     } catch (_) {}
   }
 
-  void _bindBleDebug() { 
-    _bleDebugSub = _bleScanner.debugEvents.listen((event) { 
+  void _bindBleDebug() {
+    _bleDebugSub = _bleScanner.debugEvents.listen((event) {
       _bleDebugHistory.insert(0, event);
       if (_bleDebugHistory.length > 50) _bleDebugHistory.removeLast();
-      notifyListeners(); 
-    }); 
+      notifyListeners();
+    });
+  }
+
+  void _listenBleAdapterState() {
+    _bleAdapterSub = FlutterBluePlus.adapterState.listen((state) {
+      _bleAdapterState = state;
+      notifyListeners();
+    });
   }
   
   void setShowCounters(bool value) { _showCounters = value; _prefs?.setBool('show_counters', value); notifyListeners(); }
@@ -218,6 +253,9 @@ class AppState extends ChangeNotifier {
   void setBleQuery(String value) { _bleQuery = value; _prefs?.setString('ble_query', value); notifyListeners(); }
   void setUseSeparateQueries(bool value) { _useSeparateQueries = value; _prefs?.setBool('use_separate_queries', value); notifyListeners(); }
   void setShowFilterInBasic(bool value) { _showFilterInBasic = value; _prefs?.setBool('show_filter_in_basic', value); notifyListeners(); }
+  void setSignalThreshold(int value) { _signalThreshold = value == 0 ? 0 : value.clamp(-100, -30); _prefs?.setInt('signal_threshold', _signalThreshold); notifyListeners(); }
+  void setWifiThreshold(int value) { _wifiThreshold = value == 0 ? 0 : value.clamp(-100, -30); _prefs?.setInt('wifi_threshold', _wifiThreshold); notifyListeners(); }
+  void setBleThreshold(int value) { _bleThreshold = value == 0 ? 0 : value.clamp(-100, -30); _prefs?.setInt('ble_threshold', _bleThreshold); notifyListeners(); }
   
   void setBasicEnabled(bool value) {
     if (!value && !_proximityEnabled) return;
@@ -317,13 +355,41 @@ class AppState extends ChangeNotifier {
     return deviceName.toLowerCase().contains(query.toLowerCase());
   }
 
+  // WHY: threshold is actual dBm (e.g. -70). 0 = off (no filtering).
+  // Signal must be stronger (less negative) than threshold to pass.
+  bool _meetsThreshold(int rssi, int threshold) {
+    if (threshold == 0) return true;
+    return rssi > threshold;
+  }
+
   void _processResults({DeviceSource? source}) {
     final allDevices = [..._bleDevices, ..._wifiDevices];
     final String wifiQ = _useSeparateQueries ? _wifiQuery : _query;
     final String bleQ = _useSeparateQueries ? _bleQuery : _query;
-    final wifiMatches = allDevices.where((d) => d.source == DeviceSource.wifi && _isMatch(d.name, wifiQ)).toList();
-    final bleMatches = allDevices.where((d) => d.source == DeviceSource.ble && _isMatch(d.name, bleQ)).toList();
+    final wifiThresh = effectiveThreshold(DeviceSource.wifi);
+    final bleThresh = effectiveThreshold(DeviceSource.ble);
     final now = DateTime.now();
+    // WHY: Proximity mode shows all name-matched devices (greyed out if below
+    // threshold). Compute name-only matches first, then apply threshold with grace.
+    final wifiNameMatches = allDevices.where((d) => d.source == DeviceSource.wifi && _isMatch(d.name, wifiQ)).toList();
+    final bleNameMatches = allDevices.where((d) => d.source == DeviceSource.ble && _isMatch(d.name, bleQ)).toList();
+    // Record when each device is strictly above threshold
+    for (final d in [...bleNameMatches, ...wifiNameMatches]) {
+      final thresh = d.source == DeviceSource.wifi ? wifiThresh : bleThresh;
+      if (thresh == 0 || _meetsThreshold(d.rssi, thresh)) {
+        _lastAboveThresholdAt[d.id] = now;
+      }
+    }
+    // WHY: Grace period prevents flicker when signal briefly dips below threshold.
+    // Device stays "matched" for grace period after dropping below.
+    bool meetsWithGrace(ScannedDevice d, int thresh) {
+      if (thresh == 0 || _meetsThreshold(d.rssi, thresh)) return true;
+      final lastAbove = _lastAboveThresholdAt[d.id];
+      return lastAbove != null && now.difference(lastAbove).inSeconds <= _bleGracePeriod;
+    }
+    final wifiMatches = wifiNameMatches.where((d) => meetsWithGrace(d, wifiThresh)).toList();
+    final bleMatches = bleNameMatches.where((d) => meetsWithGrace(d, bleThresh)).toList();
+    _aboveThresholdIds = {...wifiMatches.map((d) => d.id), ...bleMatches.map((d) => d.id)};
 
     if (source == DeviceSource.ble || source == null) {
       _bleUpdateHistory.insert(0, ScanUpdate(timestamp: now, matched: bleMatches.length, total: _bleDevices.length));
@@ -345,7 +411,7 @@ class AppState extends ChangeNotifier {
 
     final matchResult = MatchResult(matched: [...bleMatches, ...wifiMatches], discovered: [], lost: []);
     List<ScannedDevice> effectiveMatched;
-    if (_appMode == AppMode.metalDetector) { effectiveMatched = matchResult.matched; }
+    if (_appMode == AppMode.metalDetector) { effectiveMatched = [...bleNameMatches, ...wifiNameMatches]; }
     else {
       final List<ScannedDevice> results = [];
       if (_blePassed) results.addAll(bleMatches);
@@ -394,12 +460,57 @@ class AppState extends ChangeNotifier {
   void resetToDefaults() {
     _query = ''; _wifiQuery = ''; _bleQuery = '';
     _useSeparateQueries = false; _showFilterInBasic = false;
+    _signalThreshold = 0; _wifiThreshold = 0; _bleThreshold = 0;
     _basicEnabled = true; _proximityEnabled = false;
     _scanType = ScanType.both;
     _showCounters = false; _keepScreenOn = true;
     _showConfigIcon = true;
-    setSpeakerEnabled(true);
+    _speakerEnabled = true; _audioEngine.enabled = true;
     _bleGracePeriod = 1;
+    _prefs?.setString('query', ''); _prefs?.setString('wifi_query', ''); _prefs?.setString('ble_query', '');
+    _prefs?.setBool('use_separate_queries', false); _prefs?.setBool('show_filter_in_basic', false);
+    _prefs?.setInt('signal_threshold', 0); _prefs?.setInt('wifi_threshold', 0); _prefs?.setInt('ble_threshold', 0);
+    _prefs?.setBool('basic_enabled', true); _prefs?.setBool('proximity_enabled', false);
+    _prefs?.setBool('show_counters', false); _prefs?.setBool('keep_screen_on', true);
+    _prefs?.setBool('show_config_icon', true); _prefs?.setBool('speaker_enabled', true);
+    _prefs?.setInt('ble_grace_period', 1);
+    _updateWakelock();
+    notifyListeners();
+  }
+
+  Map<String, dynamic> exportConfig() {
+    return {
+      'query': _query, 'wifi_query': _wifiQuery, 'ble_query': _bleQuery,
+      'use_separate_queries': _useSeparateQueries, 'show_filter_in_basic': _showFilterInBasic,
+      'signal_threshold': _signalThreshold, 'wifi_threshold': _wifiThreshold, 'ble_threshold': _bleThreshold,
+      'basic_enabled': _basicEnabled, 'proximity_enabled': _proximityEnabled,
+      'scan_type': _scanType.name,
+      'show_counters': _showCounters, 'keep_screen_on': _keepScreenOn,
+      'show_config_icon': _showConfigIcon, 'speaker_enabled': _speakerEnabled,
+      'ble_grace_period': _bleGracePeriod,
+    };
+  }
+
+  void importConfig(Map<String, dynamic> c) {
+    if (c['query'] is String) { _query = c['query']; _prefs?.setString('query', _query); }
+    if (c['wifi_query'] is String) { _wifiQuery = c['wifi_query']; _prefs?.setString('wifi_query', _wifiQuery); }
+    if (c['ble_query'] is String) { _bleQuery = c['ble_query']; _prefs?.setString('ble_query', _bleQuery); }
+    if (c['use_separate_queries'] is bool) { _useSeparateQueries = c['use_separate_queries']; _prefs?.setBool('use_separate_queries', _useSeparateQueries); }
+    if (c['show_filter_in_basic'] is bool) { _showFilterInBasic = c['show_filter_in_basic']; _prefs?.setBool('show_filter_in_basic', _showFilterInBasic); }
+    if (c['signal_threshold'] is int) { final v = c['signal_threshold'] as int; _signalThreshold = v == 0 ? 0 : v.clamp(-100, -30); _prefs?.setInt('signal_threshold', _signalThreshold); }
+    if (c['wifi_threshold'] is int) { final v = c['wifi_threshold'] as int; _wifiThreshold = v == 0 ? 0 : v.clamp(-100, -30); _prefs?.setInt('wifi_threshold', _wifiThreshold); }
+    if (c['ble_threshold'] is int) { final v = c['ble_threshold'] as int; _bleThreshold = v == 0 ? 0 : v.clamp(-100, -30); _prefs?.setInt('ble_threshold', _bleThreshold); }
+    // WHY: Enable-before-disable to avoid triggering "can't disable both" guard.
+    if (c['basic_enabled'] == true) { _basicEnabled = true; _prefs?.setBool('basic_enabled', true); }
+    if (c['proximity_enabled'] == true) { _proximityEnabled = true; _prefs?.setBool('proximity_enabled', true); }
+    if (c['basic_enabled'] == false && _proximityEnabled) { _basicEnabled = false; _prefs?.setBool('basic_enabled', false); }
+    if (c['proximity_enabled'] == false && _basicEnabled) { _proximityEnabled = false; _prefs?.setBool('proximity_enabled', false); }
+    if (c['scan_type'] is String) { final matches = ScanType.values.where((e) => e.name == c['scan_type']); if (matches.isNotEmpty) _scanType = matches.first; }
+    if (c['show_counters'] is bool) { _showCounters = c['show_counters']; _prefs?.setBool('show_counters', _showCounters); }
+    if (c['keep_screen_on'] is bool) { _keepScreenOn = c['keep_screen_on']; _prefs?.setBool('keep_screen_on', _keepScreenOn); _updateWakelock(); }
+    if (c['show_config_icon'] is bool) { _showConfigIcon = c['show_config_icon']; _prefs?.setBool('show_config_icon', _showConfigIcon); }
+    if (c['speaker_enabled'] is bool) { _speakerEnabled = c['speaker_enabled']; _prefs?.setBool('speaker_enabled', _speakerEnabled); _audioEngine.enabled = _speakerEnabled; }
+    if (c['ble_grace_period'] is int) { _bleGracePeriod = (c['ble_grace_period'] as int).clamp(0, 10); _prefs?.setInt('ble_grace_period', _bleGracePeriod); _bleScanner.setGracePeriod(_bleGracePeriod); }
     notifyListeners();
   }
 
@@ -409,7 +520,7 @@ class AppState extends ChangeNotifier {
     _bleLastMatchAt = null; _wifiLastMatchAt = null;
     _bleCycleStartAt = DateTime.now(); _wifiCycleStartAt = DateTime.now();
     _bleUpdateHistory.clear(); _wifiUpdateHistory.clear();
-    _matchedDevices = []; _smoothedRssi.clear(); _selectedAudioDeviceId = null; _error = null;
+    _matchedDevices = []; _smoothedRssi.clear(); _lastAboveThresholdAt.clear(); _aboveThresholdIds = {}; _selectedAudioDeviceId = null; _error = null;
     notifyListeners();
   }
 
@@ -420,11 +531,11 @@ class AppState extends ChangeNotifier {
     _bleSub = null; _wifiSub = null; _scanning = false;
     _appMode = AppMode.basic;
     _matchedDevices = []; _matchEngine.reset(); _audioEngine.stopPulse();
-    _smoothedRssi.clear(); _selectedAudioDeviceId = null;
+    _smoothedRssi.clear(); _lastAboveThresholdAt.clear(); _aboveThresholdIds = {}; _selectedAudioDeviceId = null;
     _updateWakelock();
     notifyListeners();
   }
 
   @override
-  void dispose() { _bleDebugSub?.cancel(); _bleLoopTimer?.cancel(); _bleScanner.dispose(); _wifiScanner.dispose(); _audioEngine.dispose(); super.dispose(); }
+  void dispose() { _bleAdapterSub?.cancel(); _bleDebugSub?.cancel(); _bleLoopTimer?.cancel(); _bleScanner.dispose(); _wifiScanner.dispose(); _audioEngine.dispose(); super.dispose(); }
 }

@@ -39,12 +39,28 @@
 * **F023:** System shall show startup announcement dialog at most once per announcement content hash.
 * **F024:** System shall allow sharing app promo text via platform share sheet.
 
+### E6: White-Label / Brand System
+* **F025:** System shall support per-brand configuration via a compile-time brand config (`lib/config/brand.dart`) defining: name, tagline, `siteUrl`, page slugs (`aboutSlug`, `helpSlug`), legal notice, and commercial flag. [Epic: E6]
+* **F026:** System shall gate commercial-only features behind `brand.commercial`: hidden debug panel, load/save config, hide config toggle. [Epic: E6]
+* **F027:** Help dialog shall render compile-time brand defaults (name, tagline, legal) as fallback — always available regardless of network. [Epic: E6]
+* **F028:** Help dialog shall render dynamic content from freeloadr announcement function below static content, with cache fallback and silent failure. [Epic: E6, E7]
+* **F029:** System shall support per-brand Android `applicationId` and app name via `brand.properties`, enabling side-by-side installs of different customer builds. [Epic: E6]
+* **F030:** Default brand config shall be a shippable free edition (`commercial: false`, name: "sigdetect", site: `default`) requiring no build flags. [Epic: E6]
+
+### E7: Freeloadr Deployment
+* **F031:** About page content shall be fetched from a freeloadr static page at `{siteUrl}/p/{aboutSlug}/`, rendered in-app via `flutter_html`, with local cache fallback in SharedPreferences. [Epic: E7, E6]
+* **F032:** Help page content shall be fetched from a freeloadr static page at `{siteUrl}/p/{helpSlug}/`, rendered in-app via `flutter_html`, with local cache fallback in SharedPreferences. [Epic: E7, E6]
+* **F033:** Announcement endpoint shall be a freeloadr function at `{siteUrl}/fn/announcement`, accepting device telemetry (install ID, app version, platform, device model) and returning `{html, show_dialog}`. [Epic: E7, E5]
+* **F034:** Brand config shall define `siteUrl`, `aboutSlug`, and `helpSlug` pointing to the brand's freeloadr site. All content URLs derive from `siteUrl`. [Epic: E7, E6]
+* **F035:** A `ContentService` shall fetch and cache freeloadr page HTML in SharedPreferences, serving cached content when offline, with compile-time brand defaults as final fallback. [Epic: E7]
+* **F036:** Each white-label brand shall map to a separate freeloadr site (site_id = directory name under `freeloadr/`), with brand-specific pages, functions, and PB schemas source-controlled in `freeloadr/{site}/`. [Epic: E7, E6]
+
 ## Non-Functional
 
 * **N001:** App shall function without root, jailbreak, or special entitlements on stock Android (and iOS when supported). [UC7]
 * **N002:** BLE device detection shall occur within 10 seconds of starting a scan. [Success metric]
 * **N003:** Audio proximity pulse timing shall have <100ms latency from RSSI update to audible beep. [UX quality]
-* **N004:** Core scanning and proximity features shall work fully local/offline; network is optional and limited to announcement retrieval when available.
+* **N004:** Core scanning and proximity features shall work fully local/offline; network is optional and limited to content/announcement retrieval when available.
 * **N005:** App shall target Android API 21+ (Android 5.0) with Flutter minimum SDK. [Platform]
 * **N006:** Discovery and loss tones shall be short (<500ms), non-jarring, and clearly distinct from each other. [UX quality]
 
@@ -61,4 +77,11 @@ F003 ← F010 (proximity pulse requires matched device with RSSI)
 F010 ← F011 (smoothing feeds into pulse interval)
 F009 ← F007, F008, F010 (toggle gates all audio)
 F012, F013, F014 (UI; parallel to scanning once state model exists)
+
+F034 (brand siteUrl config) ← F031, F032 (pages need slugs from brand config)
+F034 ← F033 (announcement function URL derives from siteUrl)
+F035 (ContentService) ← F031, F032 (pages fetched via ContentService)
+F036 (site-per-brand) ← F034 (brand config points to freeloadr site)
+F022 ← F033 (announcement payload now served by freeloadr function)
+F027, F028 ← F035 (help dialog renders freeloadr content with fallback)
 ```

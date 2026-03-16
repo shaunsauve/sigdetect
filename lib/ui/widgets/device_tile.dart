@@ -166,7 +166,9 @@ class _DeviceTileState extends State<DeviceTile> with SingleTickerProviderStateM
     final isTracked = state.selectedAudioDeviceId == widget.device.id;
     final isLiveConnected = widget.device.source == DeviceSource.wifi &&
         state.liveConnectedWifiId == widget.device.id;
-    
+    final threshold = state.effectiveThreshold(widget.device.source);
+    final belowThreshold = threshold != 0 && !state.isEffectivelyAboveThreshold(widget.device.id);
+
     // Pulse visually if tracked (independent of whether sound is globally muted)
     if (isTracked && state.lastPulseTime != _lastSeenPulse) {
       _lastSeenPulse = state.lastPulseTime;
@@ -199,7 +201,7 @@ class _DeviceTileState extends State<DeviceTile> with SingleTickerProviderStateM
               Icon(
                 widget.device.source == DeviceSource.ble ? Icons.bluetooth : Icons.wifi,
                 size: 16,
-                color: Colors.white70,
+                color: belowThreshold ? Colors.white24 : Colors.white70,
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -211,8 +213,8 @@ class _DeviceTileState extends State<DeviceTile> with SingleTickerProviderStateM
                         child: Text(
                           widget.device.name.isEmpty ? '[Unnamed]' : widget.device.name,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: belowThreshold ? Colors.white38 : Colors.white,
                             fontWeight: FontWeight.bold,
                             fontSize: 16,
                           ),
@@ -255,28 +257,58 @@ class _DeviceTileState extends State<DeviceTile> with SingleTickerProviderStateM
               const SizedBox(width: 12),
               Text(
                 '${widget.device.rssi} dBm',
-                style: const TextStyle(color: Colors.white54, fontSize: 12),
+                style: TextStyle(color: belowThreshold ? Colors.white24 : Colors.white54, fontSize: 12),
               ),
             ],
           ),
           const SizedBox(height: 12),
-          _buildSignalBar(widget.device.rssi),
+          _buildSignalBar(widget.device.rssi, threshold: threshold, belowThreshold: belowThreshold),
         ],
       ),
     );
   }
 
-  Widget _buildSignalBar(int rssi) {
+  Widget _buildSignalBar(int rssi, {int threshold = 0, bool belowThreshold = false}) {
     double pct = (rssi + 100) / 70.0;
     pct = pct.clamp(0.0, 1.0);
+    // WHY: threshold is actual dBm (e.g. -70). Map to signal bar scale:
+    // bar maps -100 (left) to -30 (right), same as (rssi+100)/70.
+    final thresholdPct = threshold != 0 ? ((threshold + 100) / 70.0).clamp(0.0, 1.0) : 0.0;
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(4),
-      child: LinearProgressIndicator(
-        value: pct,
-        backgroundColor: Colors.white10,
-        valueColor: AlwaysStoppedAnimation<Color>(_getSignalColor(pct)),
-        minHeight: 6,
+    return SizedBox(
+      height: threshold != 0 ? 14 : 6,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return Stack(
+            children: [
+              // Signal bar pinned to bottom
+              Positioned(
+                left: 0, right: 0, bottom: 0,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: SizedBox(
+                    height: 6,
+                    child: Stack(children: [
+                      Container(color: Colors.white10),
+                      FractionallySizedBox(
+                        widthFactor: pct,
+                        child: Container(color: belowThreshold ? Colors.white24 : _getSignalColor(pct)),
+                      ),
+                    ]),
+                  ),
+                ),
+              ),
+              // Threshold tick spanning full height above bar
+              if (threshold != 0)
+                Positioned(
+                  left: (constraints.maxWidth * thresholdPct - 1).clamp(0, constraints.maxWidth - 2),
+                  top: 0,
+                  bottom: 0,
+                  child: Container(width: 2, color: Colors.white54),
+                ),
+            ],
+          );
+        },
       ),
     );
   }

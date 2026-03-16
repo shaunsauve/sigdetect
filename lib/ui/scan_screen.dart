@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
@@ -86,7 +89,7 @@ class _ScanScreenState extends State<ScanScreen> {
       ),
       IconButton(
         icon: const Icon(Icons.help_outline, color: Colors.white70),
-        onPressed: () => _showHelpDialog(context),
+        onPressed: () => _showHelpDialog(context, state),
       ),
       if (state.showConfigIcon)
         IconButton(
@@ -100,7 +103,7 @@ class _ScanScreenState extends State<ScanScreen> {
   void _handleSwipe(AppState state, double velocity) {
     if (velocity < 0) { // Swipe Left (Forward)
       if (!state.scanning) {
-        final canStart = state.useSeparateQueries 
+        final canStart = state.useSeparateQueries
             ? (state.wifiQuery.isNotEmpty || state.bleQuery.isNotEmpty)
             : state.query.isNotEmpty;
         if (canStart) {
@@ -109,10 +112,11 @@ class _ScanScreenState extends State<ScanScreen> {
           state.startScan();
         }
       } else {
-        if (state.appMode == AppMode.basic) {
-          if (state.proximityEnabled) state.setAppMode(AppMode.metalDetector);
-          else state.stopScan();
-        } else state.stopScan();
+        // Forward from basic to proximity if enabled; otherwise dead end
+        if (state.appMode == AppMode.basic && state.proximityEnabled) {
+          state.setAppMode(AppMode.metalDetector);
+        }
+        // From proximity: do nothing (end of carousel)
       }
     } else if (velocity > 0) { // Swipe Right (Backward)
       if (state.scanning) {
@@ -124,10 +128,42 @@ class _ScanScreenState extends State<ScanScreen> {
     }
   }
 
+  Future<void> _saveConfig(AppState state) async {
+    final config = state.exportConfig();
+    final jsonStr = const JsonEncoder.withIndent('  ').convert(config);
+    final file = File('${Directory.systemTemp.path}/sigdetect-config.json');
+    await file.writeAsString(jsonStr);
+    await Share.shareXFiles([XFile(file.path)], subject: 'sigdetect config');
+  }
+
+  Future<void> _loadConfig(AppState state) async {
+    try {
+      final result = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['json']);
+      if (result == null || result.files.single.path == null) return;
+      final file = File(result.files.single.path!);
+      final config = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      state.importConfig(config);
+      _queryController.text = state.query;
+      _wifiQueryController.text = state.wifiQuery;
+      _bleQueryController.text = state.bleQuery;
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Load failed: $e')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     _ensureAgeTimer(state.scanning);
+    // WHY: Show announcement dialog once per new content, not on every rebuild.
+    if (!_startupDialogChecked && state.announcement != null) {
+      _startupDialogChecked = true;
+      if (state.hasNewAnnouncement) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _showAnnouncementDialog(state);
+        });
+      }
+    }
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -161,6 +197,7 @@ class _ScanScreenState extends State<ScanScreen> {
 
   Widget _buildStartScreen(AppState state) {
     return Stack(
+      fit: StackFit.expand,
       children: [
         Align(
           alignment: const Alignment(0, -0.05),
@@ -190,17 +227,23 @@ class _ScanScreenState extends State<ScanScreen> {
             ],
           ),
         ),
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onLongPress: () {
-                HapticFeedback.heavyImpact();
-                Navigator.push(context, MaterialPageRoute(builder: (_) => const BleTestScreen()));
-              },
-              child: Text('v$appVersion (b$appBuild)', style: const TextStyle(color: Colors.white38, fontSize: 12, letterSpacing: 0.5)),
+        Positioned(
+          bottom: 0,
+          left: 0,
+          right: 0,
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Center(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onLongPress: () {
+                    HapticFeedback.heavyImpact();
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => const BleTestScreen()));
+                  },
+                  child: Text('v$appVersion (b$appBuild)', style: const TextStyle(color: Colors.white38, fontSize: 12, letterSpacing: 0.5)),
+                ),
+              ),
             ),
           ),
         ),
@@ -214,9 +257,9 @@ class _ScanScreenState extends State<ScanScreen> {
       children: [
         Column(
           children: [
-            Expanded(flex: 475, child: _buildStatusSection(label: 'Wifi', passed: state.wifiPassed, active: wifiActive, lastMatchAt: state.wifiLastMatchAt, cycleStartAt: state.wifiCycleStartAt, cycleDuration: Duration(milliseconds: state.wifiCycleDurationMs), history: state.wifiUpdateHistory)),
+            Expanded(flex: 475, child: _buildStatusSection(label: 'Wifi', passed: state.wifiPassed, active: wifiActive, hardwareOff: !state.isWifiOn, lastMatchAt: state.wifiLastMatchAt, cycleStartAt: state.wifiCycleStartAt, cycleDuration: Duration(milliseconds: state.wifiCycleDurationMs), history: state.wifiUpdateHistory)),
             const Divider(height: 2, color: Colors.black, thickness: 2),
-            Expanded(flex: 525, child: _buildStatusSection(label: 'Bluetooth', passed: state.blePassed, active: state.scanType == ScanType.ble || state.scanType == ScanType.both, lastMatchAt: state.bleLastMatchAt, cycleStartAt: state.bleCycleStartAt, cycleDuration: Duration(milliseconds: state.bleCycleDurationMs), history: state.bleUpdateHistory)),
+            Expanded(flex: 525, child: _buildStatusSection(label: 'Bluetooth', passed: state.blePassed, active: state.scanType == ScanType.ble || state.scanType == ScanType.both, hardwareOff: !state.isBluetoothOn, lastMatchAt: state.bleLastMatchAt, cycleStartAt: state.bleCycleStartAt, cycleDuration: Duration(milliseconds: state.bleCycleDurationMs), history: state.bleUpdateHistory)),
           ],
         ),
         // WiFi Timing Panel (Absolute placement matching buttons)
@@ -254,18 +297,22 @@ class _ScanScreenState extends State<ScanScreen> {
   }
 
   Widget _buildProximityResults(AppState state) {
+    // WHY: Use actual system insets instead of hardcoded pixel values.
+    // Status bar height varies (notch, cutout, immersive mode) and
+    // nav bar may be gesture-based (0px), 3-button (48px), or absent.
+    final systemPadding = MediaQuery.of(context).padding;
     return Stack(
       children: [
         Column(
           children: [
-            const SizedBox(height: 64),
+            SizedBox(height: systemPadding.top + kToolbarHeight),
             Expanded(
               child: state.matchedDevices.isEmpty
                   ? const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [CircularProgressIndicator(color: Colors.white54), SizedBox(height: 24), Text('Finding Signal...', style: TextStyle(color: Colors.white54, fontSize: 18))]))
                   : ListView.builder(padding: const EdgeInsets.all(16), itemCount: state.matchedDevices.length, itemBuilder: (context, index) => DeviceTile(device: state.matchedDevices[index])),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 48),
+              padding: EdgeInsets.fromLTRB(24, 8, 24, systemPadding.bottom + 16),
               child: SizedBox(width: double.infinity, child: OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white24), padding: const EdgeInsets.symmetric(vertical: 16), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))), onPressed: () => state.stopScan(), icon: const Icon(Icons.stop), label: const Text('Stop Tracking', style: TextStyle(fontSize: 16)))),
             ),
           ],
@@ -275,7 +322,18 @@ class _ScanScreenState extends State<ScanScreen> {
     );
   }
 
-  void _showHelpDialog(BuildContext context) {
+  void _showAnnouncementDialog(AppState state) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF1A1A1A),
+        content: SingleChildScrollView(child: Html(data: state.announcement!.html, style: {'body': Style(color: Colors.white70)})),
+        actions: [TextButton(onPressed: () { state.dismissAnnouncement(); Navigator.pop(ctx); }, child: const Text('OK'))],
+      ),
+    );
+  }
+
+  void _showHelpDialog(BuildContext context, AppState state) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -330,6 +388,10 @@ Why devices disappear:
               ),
               const SizedBox(height: 16),
               Center(child: Text('v$appVersion (build $appBuild)', style: const TextStyle(color: Colors.white38, fontSize: 11))),
+              if (state.announcement != null && state.announcement!.html.isNotEmpty) ...[
+                const Divider(color: Colors.white10, height: 24),
+                Html(data: state.announcement!.html, style: {'body': Style(color: Colors.white70, fontSize: FontSize(13))}),
+              ],
             ],
           ),
         ),
@@ -366,15 +428,19 @@ Why devices disappear:
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Row(children: [const Text('Configuration', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)), _helpBtn(context, 'Config', 'Global settings for Basic and Proximity modes.')]),
-                          TextButton(onPressed: () => state.resetToDefaults(), child: const Text('Clear', style: TextStyle(color: Colors.redAccent, fontSize: 13))),
+                          Row(mainAxisSize: MainAxisSize.min, children: [
+                            TextButton(onPressed: () => _loadConfig(state), child: const Text('Load', style: TextStyle(color: Colors.white54, fontSize: 13))),
+                            TextButton(onPressed: () => _saveConfig(state), child: const Text('Save', style: TextStyle(color: Colors.white54, fontSize: 13))),
+                            TextButton(onPressed: () => state.resetToDefaults(), child: const Text('Clear', style: TextStyle(color: Colors.redAccent, fontSize: 13))),
+                          ]),
                         ],
                       ),
                       if (!state.useSeparateQueries)
-                        _buildHistoryField(controller: _queryController, hint: 'Substring...', history: state.combinedHistory, onChanged: (v) => state.setQuery(v))
+                        _buildHistoryField(controller: _queryController, hint: 'Substring...', history: state.combinedHistory, onChanged: (v) => state.setQuery(v), thresholdValue: state.signalThreshold, onThresholdChanged: (v) => state.setSignalThreshold(v))
                       else ...[
-                        _buildHistoryField(controller: _wifiQueryController, hint: 'WiFi Substring...', history: state.wifiHistory, onChanged: (v) => state.setWifiQuery(v)),
+                        _buildHistoryField(controller: _wifiQueryController, hint: 'WiFi Substring...', history: state.wifiHistory, onChanged: (v) => state.setWifiQuery(v), thresholdValue: state.wifiThreshold, onThresholdChanged: (v) => state.setWifiThreshold(v)),
                         const SizedBox(height: 4),
-                        _buildHistoryField(controller: _bleQueryController, hint: 'BLE Substring...', history: state.bleHistory, onChanged: (v) => state.setBleQuery(v)),
+                        _buildHistoryField(controller: _bleQueryController, hint: 'BLE Substring...', history: state.bleHistory, onChanged: (v) => state.setBleQuery(v), thresholdValue: state.bleThreshold, onThresholdChanged: (v) => state.setBleThreshold(v)),
                       ],
                       const SizedBox(height: 8),
                       _rowToggle(context, 'Separate Queries', state.useSeparateQueries, (v) => state.setUseSeparateQueries(v), 'Use different search strings for WiFi and BLE.'),
@@ -492,8 +558,8 @@ Why devices disappear:
       onSelected: onSelected,
       selectedColor: Colors.blueAccent,
       checkmarkColor: Colors.white,
-      labelStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.normal, fontSize: 11),
-      backgroundColor: Colors.white10,
+      labelStyle: TextStyle(color: selected ? Colors.white : Colors.grey.shade800, fontWeight: FontWeight.normal, fontSize: 11),
+      backgroundColor: Colors.white24,
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
   }
@@ -512,7 +578,54 @@ Why devices disappear:
     );
   }
 
-  Widget _buildHistoryField({required TextEditingController controller, required String hint, required List<String> history, required Function(String) onChanged}) {
+  void _showThresholdSlider(BuildContext context, int currentValue, Function(int) onChanged) {
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        int value = currentValue;
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) => AlertDialog(
+            backgroundColor: const Color(0xFF1A1A1A),
+            title: const Text('Signal Threshold', style: TextStyle(color: Colors.white, fontSize: 16)),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(value != 0 ? '$value dBm' : 'Off', style: TextStyle(color: value != 0 ? Colors.blueAccent : Colors.white38, fontSize: 24, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                SliderTheme(
+                  data: SliderThemeData(
+                    activeTrackColor: value != 0 ? Colors.blueAccent : Colors.white24,
+                    inactiveTrackColor: Colors.white24,
+                    thumbColor: Colors.blueAccent,
+                    overlayColor: Colors.blueAccent.withValues(alpha: 0.1),
+                  ),
+                  child: Slider(
+                    value: (value != 0 ? value : -65).toDouble(),
+                    min: -100, max: -30, divisions: 14,
+                    onChanged: (v) {
+                      setDialogState(() => value = v.round());
+                      onChanged(v.round());
+                    },
+                  ),
+                ),
+                const Text('Signals must be stronger than this level', style: TextStyle(color: Colors.white38, fontSize: 11)),
+              ],
+            ),
+            actions: [
+              if (value != 0)
+                TextButton(
+                  onPressed: () { setDialogState(() => value = 0); onChanged(0); },
+                  child: const Text('Turn Off', style: TextStyle(color: Colors.white38)),
+                ),
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Done')),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildHistoryField({required TextEditingController controller, required String hint, required List<String> history, required Function(String) onChanged, int? thresholdValue, Function(int)? onThresholdChanged}) {
     return Row(
       children: [
         Expanded(
@@ -527,21 +640,51 @@ Why devices disappear:
               fillColor: Colors.white10,
               contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-              suffixIcon: controller.text.isNotEmpty 
-                ? IconButton(icon: const Icon(Icons.clear, size: 16, color: Colors.white38), onPressed: () { controller.clear(); onChanged(''); })
-                : null,
+              suffixIcon: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (controller.text.isNotEmpty)
+                    IconButton(icon: const Icon(Icons.clear, size: 16, color: Colors.white38), onPressed: () { controller.clear(); onChanged(''); }, padding: EdgeInsets.zero, constraints: const BoxConstraints()),
+                  PopupMenuButton<String>(
+                    icon: const Icon(Icons.arrow_drop_down, color: Colors.blueAccent, size: 20),
+                    color: const Color(0xFF2A2A2A),
+                    onSelected: (value) { controller.text = value; onChanged(value); },
+                    itemBuilder: (context) => [
+                      ...history.where((s) => s != '*').map((s) => PopupMenuItem(value: s, child: Text(s, style: const TextStyle(color: Colors.white70)))),
+                      if (history.where((s) => s != '*').isNotEmpty) const PopupMenuDivider(),
+                      const PopupMenuItem(value: '*', child: Text('*  (match all)', style: TextStyle(color: Colors.white54, fontSize: 13))),
+                    ],
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                  ),
+                ],
+              ),
+              suffixIconConstraints: const BoxConstraints(maxHeight: 36),
             ),
           ),
         ),
-        if (history.isNotEmpty) ...[
+        if (thresholdValue != null && onThresholdChanged != null) ...[
           const SizedBox(width: 4),
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.history, color: Colors.blueAccent, size: 20),
-            color: const Color(0xFF2A2A2A),
-            onSelected: (value) { controller.text = value; onChanged(value); },
-            itemBuilder: (context) => history.map((s) => PopupMenuItem(value: s, child: Text(s, style: const TextStyle(color: Colors.white70)))).toList(),
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(),
+          GestureDetector(
+            onTap: () => _showThresholdSlider(context, thresholdValue, onThresholdChanged),
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: thresholdValue != 0 ? Colors.blueAccent.withValues(alpha: 0.2) : Colors.white10,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Center(
+                child: Text(
+                  thresholdValue != 0 ? '$thresholdValue' : 'dBm',
+                  style: TextStyle(
+                    color: thresholdValue != 0 ? Colors.blueAccent : Colors.white38,
+                    fontSize: thresholdValue != 0 ? 10 : 11,
+                    fontWeight: thresholdValue != 0 ? FontWeight.bold : FontWeight.normal,
+                  ),
+                ),
+              ),
+            ),
           ),
         ],
       ],
@@ -590,8 +733,24 @@ Why devices disappear:
     );
   }
 
-  Widget _buildStatusSection({required String label, required bool passed, required bool active, DateTime? lastMatchAt, DateTime? cycleStartAt, Duration? cycleDuration, required List<ScanUpdate> history}) {
+  Widget _buildStatusSection({required String label, required bool passed, required bool active, bool hardwareOff = false, DateTime? lastMatchAt, DateTime? cycleStartAt, Duration? cycleDuration, required List<ScanUpdate> history}) {
     if (!active) return Container(color: Colors.grey.shade900);
+    if (hardwareOff) {
+      return Container(
+        width: double.infinity,
+        color: Colors.black,
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(label == 'Wifi' ? Icons.wifi_off : Icons.bluetooth_disabled, color: Colors.white24, size: 40),
+              const SizedBox(height: 12),
+              Text('$label Off', style: const TextStyle(fontSize: 20, color: Colors.white38)),
+            ],
+          ),
+        ),
+      );
+    }
     final state = Provider.of<AppState>(context, listen: false);
     final color = passed ? Colors.green : Colors.red;
     final matched = label == 'Wifi' ? state.wifiMatchedCount : state.bleMatchedCount;
