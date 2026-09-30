@@ -87,3 +87,11 @@
 
 # Tests
 /test_cache/
+
+# Private working material — lives in ~/src/apocrypha, never in the repo it is about.
+TOT.md
+TOT.archive.md
+docs/unversioned/
+docs/internal/transcript.md
+docs/internal/transcript.*.archive.md
+docs/internal/.transcript-state.json
