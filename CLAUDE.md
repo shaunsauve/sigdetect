@@ -1,1 +1,1 @@
-**STOP.** Read **AGENTS.md** first. Follow its instructions exactly before doing anything else.
+Read **AGENTS.md** first. Be terse until a skill is loaded.
