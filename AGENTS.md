@@ -1,7 +1,1 @@
-# Agent Entry Point
-
-Read **~/.claude/skills/AGENTS.md** for skill library.
-
-**Permissions:** Read freely from `~/.claude/skills/`
-
-**Rules:** Be terse until a skill is loaded. Ask which skill to use. Wait after transitions.
+Before your first reply or any other tool call in a session, read `~/.claude/skills/AGENTS.md` and follow it; if it's missing, say so before continuing.

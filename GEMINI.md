@@ -1,1 +1,1 @@
-Read **AGENTS.md** first. Be terse until a skill is loaded.
+Before your first reply or any other tool call in a session, read `~/.claude/skills/GEMINI.md` and follow it; if it's missing, say so before continuing.

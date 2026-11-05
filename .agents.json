@@ -1,0 +1,20 @@
+{
+  "landing": {
+    "branch": "main",
+    "durable": [
+      "main"
+    ]
+  },
+  "setup": {
+    "init": {
+      "done": true,
+      "version": 6,
+      "at": "2026-11-05",
+      "projectMode": "existing",
+      "discovered": {
+        "archetype": "tech"
+      },
+      "created": []
+    }
+  }
+}
