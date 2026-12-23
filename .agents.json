@@ -16,5 +16,25 @@
       },
       "created": []
     }
+  },
+  "pm": {
+    "init": {
+      "done": true,
+      "version": 2,
+      "at": "2026-12-23",
+      "projectMode": "existing",
+      "discovered": {
+        "vision": "docs/VISION.md",
+        "requirements": "docs/REQUIREMENTS.md (F001-F036; F025-F036 never built)",
+        "todos": "docs/TODO.md",
+        "epics": "docs/EPICS.md",
+        "journeys": null,
+        "acceptance": null
+      },
+      "created": [
+        "docs/EPICS.md"
+      ],
+      "notes": "Flutter app with no UI journey catalog and no acceptance criteria yet; E8 (public release) is the only epic. Created docs/EPICS.md on first pm run."
+    }
   }
 }

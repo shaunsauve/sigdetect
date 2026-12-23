@@ -1,0 +1,99 @@
+# Epics
+
+<!-- pm-owned. Each epic: intent, why-chain, done-means (a POINTER to the A# criteria
+     that prove it — not a second prose description of the same outcome), priority,
+     stream tag, readiness. Epics decompose DOWN into docs/TODO.md tasks. -->
+
+## E8: Public Release — Unbranded Generic Edition
+
+**Intent.** A stranger can find the app, install it on their own Android phone, and run
+it — under a name they can trust, with an icon that is not Flutter's logo, and with
+nothing leaving their device. It stays what it has always been: find a wireless device
+by name and home in on it by ear.
+
+**Why-chain.**
+
+- *Why this, why now:* the core has been finished for three milestones (M1–M3) and then
+  parked; every task still open is release plumbing. The owner now holds the rights to
+  release it publicly.
+- *Why now and not later:* the Play package id, the `applicationId` and the upload
+  signing key are cheapest to set before the first public build; the icon, the store
+  listing and the domain are editable only before review.
+- *What user/vision intent it serves:* VISION's North Star becomes reachable by anyone
+  rather than only by the owner. It answers VISION's own open question — the "Free /
+  Generic Edition" — in the affirmative, and settles VISION's "50/50" bet on
+  distribution in favour of shipping.
+- *What it deliberately does not serve:* the White-Label / Commercial distribution model
+  and the Freeloadr content backend (E6, E7, F025–F036) were **never built** — there
+  is no `lib/config/brand.dart`, no `content_service.dart`, no `freeloadr/` tree in any
+  commit on any branch. A public unbranded release therefore has no brand system to
+  strip; it has one never-wired announcement hook to remove. See *Superseded* below.
+
+**Done means.** A1–A12 in `docs/ACCEPTANCE.md`.
+
+**Priority.** 1 — the only open initiative.
+
+**Stream.** `release` — one writer at a time across `lib/`, `test/`, `android/`, `ios/`
+and the repo's root metadata.
+
+**Readiness.** Drivable. Every blocker below is in-repo; none needs a product decision
+from the owner beyond the two calls recorded under *Assumptions*.
+
+**Superseded for this release path.** E6 (White-Label / Brand System) and E7 (Freeloadr
+Deployment) are not built and are not to be built for E8. F025–F036 stay in
+`docs/REQUIREMENTS.md` as the record of the intended commercial path; E8 does not
+implement them and does not remove them from the requirements. F022–F024 (announcement
+payload) are implemented only as the never-wired hook described below.
+
+**Assumptions recorded — the calls pm made, each open to veto.**
+
+1. **Android-first public release; iOS follows.** iOS cannot scan WiFi (CONCEPTS.md), so
+   the app's second headline capability is absent there, and this machine has no Apple
+   team or certificate. Adding the missing iOS Bluetooth usage string now keeps a later
+   iOS submission cheap and costs one line.
+2. **The announcement/telemetry path is removed rather than pointed at a real backend.**
+   Its endpoint is the placeholder `https://example.com/api/announcement`; the content
+   service it belongs with was never built; and its payload carries GPS coordinates,
+   WiFi SSID and BSSID, device model and the user's own search queries. A public build
+   that posts those is indefensible, and making the feature real would mean building a
+   backend to ship a feature that has never worked. Removing it also removes the
+   `INTERNET` permission, and with it the `http`, `flutter_html`, `geolocator` and
+   `network_info_plus` dependencies. `device_info_plus` **stays** — `wifi_scanner.dart`
+   and `app_state.dart` use it for Android SDK-level logic, not telemetry.
+3. **The name stays `sigdetect`.** The evidence is in *Naming* below. The Play package id, the
+   `applicationId` and the git remote are already bound to it; the app stores are
+   clear; and the name describes what the app does. A rename would cost a new
+   permanent package id and a broken remote to solve a risk that is not measured.
+
+**Naming — the research behind assumption 3.** Measured 2026-12-23.
+
+| Surface | Result |
+|---|---|
+| Google Play | No app named SigDetect. `com.sigdetect.sigdetect` → 404, so the package id is free. |
+| Apple App Store | No app named SigDetect (search returns unrelated fuzzy matches). |
+| `sigdetect.com` | **Taken.** Registered at IONOS 2026-06-30, parked on a default page. Not the owner's. |
+| `sigdetect.app` `.dev` `.io` `.net` `.org` `.tech` `.sh` | **Available** — confirmed against each registry's own authoritative RDAP endpoint (404 = unregistered) and whois, not inferred from absent DNS. |
+| PyPI | `sigdetect` taken — v0.5.5, "Signature detection and role attribution for PDFs", MIT. Different problem domain. |
+| npm, Homebrew, RubyGems | Free. |
+| GitHub | `shaunsauve/sigdetect` is the owner's own, still private. Others are unrelated, plus `mcp-sigdetect` (SDR signal analysis). |
+| SigDetect Technologies (Pty) Ltd | **Operating company**, South Africa — industrial visual and audible *signalling* systems, at `sigdetect.co.za`. Adjacent word-space, different market and product class. |
+| USPTO / WIPO / EUIPO / CIPO registries | **Not measured.** Every registry either rejects automated requests or renders its results only through an interactive session this environment cannot complete. |
+
+**Blockers this epic must clear.** All measured, none estimated.
+
+- **The announcement hook phones home.** `lib/services/announcement_service.dart` POSTs
+  install id, invocation count, the user's search queries, OS version, device model and
+  manufacturer, GPS latitude/longitude and WiFi SSID/BSSID to `example.com`, on every
+  launch, in release builds as well as debug. The app's own `README.md` describes this
+  as an *optional* network request for announcement content.
+- **The release signing key does not exist.** `android/app/build.gradle.kts` signs the
+  release build with the debug key; there is no keystore and no `key.properties`.
+- **The test suite is red.** `flutter test` → 5 passed, 3 failed. `widget_test.dart`
+  asserts UI text that no longer exists and drives a real BLE stack on the test
+  platform; `announcement_integration_test.dart` needs a live local server.
+- **iOS is missing `NSBluetoothAlwaysUsageDescription`** — a hard rejection on iOS.
+- **The app icon is Flutter's default logo** in every mipmap and in the iOS asset set.
+- **The repository has no `LICENSE`, no `PRIVACY.md`, no `CHANGELOG.md`, and no CI.**
+  It is also private on GitHub.
+- **A debug screen is reachable from the shipped UI** — `ble_test_screen.dart` is
+  pushed from `scan_screen.dart`.

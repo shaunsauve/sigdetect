@@ -47,3 +47,22 @@
 * [DONE] Implement PermissionHandler (F015)
 * [DONE] Basic UI — text input, scan type selector, device list (F012, F013, F014)
 * [DONE] Wire up AppState with Provider (ChangeNotifier)
+
+## Release (E8 — Public Release)
+* [ ] E8-T1: Remove the announcement/telemetry path (A1, A2) — stream: release
+  - Delete `lib/services/announcement_service.dart`, its model, its prefs keys and its UI surfaces
+  - Drop `http`, `flutter_html`, `geolocator`, `network_info_plus` from pubspec; keep `device_info_plus`
+  - Remove the `INTERNET` permission from the release manifest
+* [ ] E8-T2: Configure release signing (A3) — stream: release
+  - Generate an upload keystore, add `key.properties` (gitignored), bind the release buildType to it
+* [ ] E8-T3: Green the test suite (A4) — stream: release
+  - Fix `widget_test.dart` (stale UI text, real BLE stack on the test platform)
+  - Delete the announcement tests A1 removes; no test may need a live server
+* [ ] E8-T4: iOS Bluetooth usage string (A5) — stream: release
+* [ ] E8-T5: Replace the Flutter default app icon (A6) — stream: release
+* [ ] E8-T6: Ship LICENSE, PRIVACY.md, CHANGELOG.md; fix the README network claim (A7) — stream: release
+* [ ] E8-T7: Make the BLE debug screen unreachable (A8) — stream: release
+* [ ] E8-T8: Make the GitHub repo public (A9) — stream: release
+* [ ] E8-T9: Finalize the Play package id across Gradle + Xcode (A10) — stream: release
+* [ ] E8-T10: Stand up the project site on a non-sigdetect.com domain (A11) — stream: release
+* [ ] E8-T11: Build the signed release artifacts (A12) — stream: release
