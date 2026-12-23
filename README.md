@@ -2,10 +2,24 @@
 
 Find nearby wireless devices by name and home in on them using audio proximity feedback, like a metal detector for WiFi and Bluetooth.
 
+**Project site:** <https://sigdetect.dev>
+
 ## Quick Start
 
     flutter pub get
     flutter run          # Requires connected Android device or emulator
+
+## Install
+
+- **Android** — the app ships as a release APK. Download it from the project
+  site (<https://sigdetect.dev>) and install it on your device (Android asks
+  you to allow installs from that source the first time), or build it yourself
+  with `flutter build apk --release`.
+- **iOS** — not published yet. iOS builds are experimental and cannot scan
+  Wi-Fi networks; the release is Android-first.
+
+Bluetooth and Wi-Fi scanning need real hardware — an emulator or a simulator
+sees no BLE devices.
 
 ## Setup & Installation
 
@@ -23,10 +37,21 @@ Requires:
 
     flutter test
 
+## Privacy
+
+sigdetect is fully local. It does not collect, transmit, store or share any
+personal data: there is no account, no server, and the app makes no network
+requests. Scanning happens entirely on the device. See
+[PRIVACY.md](PRIVACY.md) for the full policy.
+
 ## Notes
 
-- Core scanning/proximity features are local-first and work offline.
-- The app may perform an optional network request to retrieve announcement content for About/startup surfaces (with cache fallback).
+- The app is fully local and works offline: no telemetry, no analytics, no
+  third-party tracking of any kind.
+- Bluetooth, Wi-Fi and location permissions are requested only because Android
+  requires them before an app can enumerate nearby radio devices.
+- `CHANGELOG.md` records what changed in each release; `LICENSE` is the MIT
+  licence the code is published under.
 
 ## Project Structure
 
@@ -37,16 +62,14 @@ sigdetect/
 │  ├─ models/
 │  │  ├─ scanned_device.dart       # ScannedDevice, DeviceSource, ScanType, AppMode
 │  │  ├─ match_result.dart         # MatchResult (matched, discovered, lost)
-│  │  ├─ search_entry.dart         # Local search history entry
-│  │  └─ announcement.dart         # Announcement payload model
+│  │  └─ search_entry.dart         # Local search history entry
 │  ├─ services/
 │  │  ├─ ble_scanner.dart          # BLE scanning via flutter_blue_plus
-│  │  ├─ wifi_scanner.dart         # WiFi scanning via wifi_scan (Android only)
+│  │  ├─ wifi_scanner.dart         # Wi-Fi scanning via wifi_scan (Android only)
 │  │  ├─ match_engine.dart         # Substring filter + discovery/loss detection
 │  │  ├─ audio_engine.dart         # Discovery/loss/pulse audio + haptics
 │  │  ├─ permission_handler.dart   # Runtime permission requests
-│  │  ├─ search_history.dart       # SharedPreferences-backed recent queries
-│  │  └─ announcement_service.dart # Optional remote announcement fetch
+│  │  └─ search_history.dart       # SharedPreferences-backed recent queries
 │  ├─ state/
 │  │  └─ app_state.dart            # ChangeNotifier central state
 │  └─ ui/

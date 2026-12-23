@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -13,7 +12,6 @@ import '../models/scanned_device.dart';
 import '../main.dart' show appVersion, appBuild;
 import '../state/app_state.dart';
 import 'widgets/device_tile.dart';
-import 'ble_test_screen.dart';
 
 class ScanScreen extends StatefulWidget {
   const ScanScreen({super.key});
@@ -235,14 +233,7 @@ class _ScanScreenState extends State<ScanScreen> {
             child: Padding(
               padding: const EdgeInsets.only(bottom: 16),
               child: Center(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onLongPress: () {
-                    HapticFeedback.heavyImpact();
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const BleTestScreen()));
-                  },
-                  child: Text('v$appVersion (b$appBuild)', style: const TextStyle(color: Colors.white38, fontSize: 12, letterSpacing: 0.5)),
-                ),
+                child: Text('v$appVersion (b$appBuild)', style: const TextStyle(color: Colors.white38, fontSize: 12, letterSpacing: 0.5)),
               ),
             ),
           ),
@@ -477,7 +468,7 @@ Why devices disappear:
                             state.setConfigIconVisible(true);
                           }
                         }, 
-                        'Hide gear icon. Use long-press on version number to re-enable.'
+                        'Hide gear icon. To bring it back, clear the app data in system settings and reopen sigdetect.'
                       ),
                       const SizedBox(height: 4),
                       Row(
