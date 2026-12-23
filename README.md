@@ -1,6 +1,6 @@
 # sigdetect
 
-Find nearby wireless devices by name and home in on them using audio proximity feedback, like a metal detector for WiFi and Bluetooth.
+Find nearby wireless devices by name and home in on them using audio proximity feedback, like a metal detector for Wi-Fi and Bluetooth.
 
 **Project site:** <https://sigdetect.dev>
 
