@@ -8,14 +8,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import '../models/scanned_device.dart';
 import '../models/match_result.dart';
-import '../models/announcement.dart';
 import '../services/ble_scanner.dart';
 import '../services/wifi_scanner.dart';
 import '../services/match_engine.dart';
 import '../services/permission_handler.dart';
 import '../services/audio_engine.dart';
 import '../services/search_history.dart';
-import '../services/announcement_service.dart';
 
 class _MovingAverage {
   final int size;
@@ -40,8 +38,6 @@ class AppState extends ChangeNotifier {
   final _audioEngine = AudioEngine();
   SharedPreferences? _prefs;
   SearchHistory? _searchHistory;
-  Announcement? _announcement;
-  String? _announcementDismissedHtml;
   String? _androidManufacturer;
   String? _androidModel;
   int? _androidSdkInt;
@@ -140,9 +136,6 @@ class AppState extends ChangeNotifier {
   String? get selectedAudioDeviceId => _selectedAudioDeviceId;
   DateTime get lastPulseTime => _audioEngine.lastPulseTime;
   SearchHistory? get searchHistory => _searchHistory;
-  Announcement? get announcement => _announcement;
-  bool get hasNewAnnouncement => _announcement != null && _announcement!.showDialog && _announcement!.html.isNotEmpty && _announcement!.html != _announcementDismissedHtml;
-  void dismissAnnouncement() { if (_announcement != null) { _announcementDismissedHtml = _announcement!.html; _prefs?.setString('ann_dismissed_html', _announcement!.html); } }
   String? get liveConnectedWifiId => _wifiScanner.liveConnectedBssid;
   
   List<String> get wifiHistory => _prepHistory('wifi_history');
@@ -206,25 +199,7 @@ class AppState extends ChangeNotifier {
     _bleGracePeriod = _prefs?.getInt('ble_grace_period') ?? 1;
     _searchHistory = SearchHistory(_prefs!);
     _audioEngine.enabled = _speakerEnabled;
-    _announcementDismissedHtml = _prefs?.getString('ann_dismissed_html');
-    final count = (_prefs!.getInt('ann_invocation_count') ?? 0) + 1; _prefs!.setInt('ann_invocation_count', count);
-    var installId = _prefs!.getString('ann_install_id');
-    if (installId == null) { installId = AnnouncementService.generateInstallId(); _prefs!.setString('ann_install_id', installId); }
-    notifyListeners(); _checkAnnouncement(installId, count);
-  }
-
-  Future<void> _checkAnnouncement(String installId, int invocationCount) async {
-    try {
-      final searches = _searchHistory?.entries.map((e) => e.query).toList() ?? [];
-      final result = await AnnouncementService.checkForAnnouncement(installationId: installId, invocationCount: invocationCount, searches: searches);
-      if (result != null) {
-        _announcement = result; _prefs?.setString('ann_cached_html', result.html); _prefs?.setBool('ann_cached_show_dialog', result.showDialog);
-      } else {
-        final cachedHtml = _prefs?.getString('ann_cached_html');
-        if (cachedHtml != null) { _announcement = Announcement(html: cachedHtml, showDialog: _prefs?.getBool('ann_cached_show_dialog') ?? false); }
-      }
-      notifyListeners();
-    } catch (_) {}
+    notifyListeners();
   }
 
   void _bindBleDebug() {

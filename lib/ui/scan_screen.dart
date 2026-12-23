@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter_html/flutter_html.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -26,7 +25,6 @@ class _ScanScreenState extends State<ScanScreen> {
   final _queryController = TextEditingController();
   final _wifiQueryController = TextEditingController();
   final _bleQueryController = TextEditingController();
-  bool _startupDialogChecked = false;
   Timer? _ageTimer;
 
   @override
@@ -89,7 +87,7 @@ class _ScanScreenState extends State<ScanScreen> {
       ),
       IconButton(
         icon: const Icon(Icons.help_outline, color: Colors.white70),
-        onPressed: () => _showHelpDialog(context, state),
+        onPressed: () => _showHelpDialog(context),
       ),
       if (state.showConfigIcon)
         IconButton(
@@ -155,15 +153,6 @@ class _ScanScreenState extends State<ScanScreen> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     _ensureAgeTimer(state.scanning);
-    // WHY: Show announcement dialog once per new content, not on every rebuild.
-    if (!_startupDialogChecked && state.announcement != null) {
-      _startupDialogChecked = true;
-      if (state.hasNewAnnouncement) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _showAnnouncementDialog(state);
-        });
-      }
-    }
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -322,18 +311,7 @@ class _ScanScreenState extends State<ScanScreen> {
     );
   }
 
-  void _showAnnouncementDialog(AppState state) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1A1A),
-        content: SingleChildScrollView(child: Html(data: state.announcement!.html, style: {'body': Style(color: Colors.white70)})),
-        actions: [TextButton(onPressed: () { state.dismissAnnouncement(); Navigator.pop(ctx); }, child: const Text('OK'))],
-      ),
-    );
-  }
-
-  void _showHelpDialog(BuildContext context, AppState state) {
+  void _showHelpDialog(BuildContext context) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -388,10 +366,6 @@ Why devices disappear:
               ),
               const SizedBox(height: 16),
               Center(child: Text('v$appVersion (build $appBuild)', style: const TextStyle(color: Colors.white38, fontSize: 11))),
-              if (state.announcement != null && state.announcement!.html.isNotEmpty) ...[
-                const Divider(color: Colors.white10, height: 24),
-                Html(data: state.announcement!.html, style: {'body': Style(color: Colors.white70, fontSize: FontSize(13))}),
-              ],
             ],
           ),
         ),
