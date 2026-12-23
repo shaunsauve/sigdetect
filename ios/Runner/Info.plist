@@ -41,6 +41,8 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Sigdetect uses Bluetooth to scan for nearby wireless devices and measure their signal strength.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Used for proximity-based scanning features.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

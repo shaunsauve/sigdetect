@@ -1,0 +1,6 @@
+# Release signing secrets — the upload keystore and its properties must never be
+# committed. Both are ignored here and in the repo-root .gitignore.
+key.properties
+upload-keystore.jks
+*.jks
+*.keystore
