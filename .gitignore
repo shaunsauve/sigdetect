@@ -117,3 +117,7 @@ id_ed25519
 .htpasswd
 credentials.json
 service-account*.json
+
+# Agent worktree pool — local seats, never content. A worktree directory contains a
+# .git file pointing at the shared git dir, so committing it would break the seat.
+.claude/worktrees/
