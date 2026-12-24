@@ -119,6 +119,32 @@ recognisable as part of the family and the operator can push to all of them the 
     project-site link, the privacy policy on the site, and the app's own privacy text all
     saying the same thing.
 
+### Phase 3b — Screenshots (done, 2026-12-24)
+
+The landing page's screenshots are the **real app** on an emulator, with two edits and two
+crops. Recorded here because the edits are a maintenance liability: whoever re-shoots these
+must repeat them, and the reason for each is not visible in the pixels.
+
+| Edit | Why | How it was made |
+|---|---|---|
+| AP named `Office-AP-3F` | The emulator's only access point is `AndroidWifi`, which reads as a test artefact on a public page | Text redrawn in the app's own fonts at the app's own sizes |
+| Query `Android` → `Office` | Same reason; it is the query the user typed | Same |
+| Yellow frame stripped | The emulator's "show layout bounds" debug overlay draws a yellow rectangle on all four edges | Crop 5px off each edge, then the status bar |
+| Status bar cropped | The emulator's clock and icons | Crop |
+
+Fonts: **Roboto** from the Flutter SDK (`bin/cache/artifacts/material_fonts/Roboto-Bold.ttf`) —
+the same face the app renders with — and **Menlo** for the monospace query chip, matching the
+app's `fontFamily: 'monospace'`.
+
+**Limitation to state, not hide:** this AVD has **no Bluetooth radio**, so the shots show the
+WiFi half of a scan and the BLE row reads `0/0 devices`. A shot with a real BLE device needs
+real hardware. Nothing is faked beyond the two names above.
+
+Files: `website/pages/assets/images/sigdetect_{start,proximity,config}.png`, and the site
+tile `snowcreeksoftware/website/pages/assets/images/projects/sigdetect_screenshot.png`
+(cropped to the query chip and the matched-device card, matching the onyx-tasks tile's
+framing).
+
 ---
 
 ## Decisions I need from the operator
