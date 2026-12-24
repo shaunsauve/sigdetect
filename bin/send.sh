@@ -2,27 +2,38 @@
 set -euo pipefail
 
 # sigdetect send script
-# Builds the release APK and sends it to Dropbox/studio63
+# Builds the release APK and copies it to a distribution directory.
 # Maintains a 'Previous + New' artifact policy.
+#
+# WHY THE DESTINATION IS A VARIABLE: this script used to hardcode one machine's
+# home directory, which is meaningless to anyone else and publishes the operator's
+# local paths in a public repository. The destination now comes from the
+# environment, with a sensible default per platform.
 
-DROPBOX="/Users/user/Library/CloudStorage/Dropbox"
 APK_DIR="build/app/outputs/apk/release"
 FLUTTER_APK_DIR="build/app/outputs/flutter-apk"
 PUBSPEC="pubspec.yaml"
 
-if [[ ! -d "$DROPBOX" ]]; then
-  # Fallback for Windows-based bash environments (e.g. Git Bash)
-  DROPBOX="/c/Users/user/Dropbox"
-  if [[ ! -d "$DROPBOX" ]]; then
-    echo "ERROR: Dropbox not found" >&2
-    exit 1
-  fi
+# SIGDETECT_DEST — where the built artifact is copied.
+#   macOS/Linux: a directory, e.g. ~/Downloads/sigdetect
+#   Windows (Git Bash): a Windows path, e.g. C:/Users/you/Downloads/sigdetect
+if [[ -n "${SIGDETECT_DEST:-}" ]]; then
+  DEST="$SIGDETECT_DEST"
+elif [[ "$OSTYPE" == "darwin"* ]]; then
+  DEST="$HOME/Downloads/sigdetect"
+else
+  DEST="$HOME/Downloads/sigdetect"
 fi
 
-DEST="$DROPBOX/studio63"
+if [[ ! -d "$(dirname "$DEST")" ]]; then
+  echo "ERROR: parent of \$SIGDETECT_DEST does not exist: $(dirname "$DEST")" >&2
+  echo "  Set SIGDETECT_DEST to the directory the APK should be copied to." >&2
+  exit 1
+fi
+
 mkdir -p "$DEST"
 
-# Build number sync handled by agent before calling this, 
+# Build number sync handled by agent before calling this,
 # but we'll check pubspec for naming.
 VERSION_LINE=$(grep '^version: ' "$PUBSPEC")
 VERSION=$(echo "$VERSION_LINE" | cut -d' ' -f2 | tr '+' 'b')

@@ -262,7 +262,7 @@ The repo ships with a default `brand.dart` (`commercial: false`, name: "sigdetec
 ## Freeloadr Integration
 
 ### Overview
-Backend content (About page, Help page, announcements) is hosted on [freeloadr](../../../Users/user/src/freeloadr), a self-hosted content platform running on a Synology NAS behind Cloudflare edge. Each brand maps to a freeloadr site, providing automatic isolation of pages, functions, and data.
+Backend content (About page, Help page, announcements) is hosted on freeloadr, a self-hosted content platform running behind a Cloudflare edge. Each brand maps to a freeloadr site, providing automatic isolation of pages, functions, and data.
 
 ### Site Mapping
 Each white-label brand = one freeloadr site. The site_id matches the directory name under `freeloadr/` in this repo:
