@@ -103,7 +103,13 @@ class AppState extends ChangeNotifier {
   Timer? _bleLoopTimer;
   Timer? _bleFirstCallbackTimer;
 
-  AppState() { _initDeviceInfo(); _initPrefs(); _bindBleDebug(); _listenBleAdapterState(); _audioEngine.onPulse = () => notifyListeners(); }
+  /// WHY: the BLE plugin does not exist on a plain host, so
+  /// [FlutterBluePlus.adapterState] throws there. Tests point this at a fake
+  /// stream; production leaves it null and reads the platform.
+  @visibleForTesting
+  static Stream<BluetoothAdapterState>? adapterStateStreamOverride;
+
+  AppState() { _initDeviceInfo(); _initPrefs(); _bindBleDebug(); _listenBleAdapterState(adapterStateStreamOverride ?? FlutterBluePlus.adapterState); _audioEngine.onPulse = () => notifyListeners(); }
 
   // Getters
   String get query => _query;
@@ -210,10 +216,13 @@ class AppState extends ChangeNotifier {
     });
   }
 
-  void _listenBleAdapterState() {
-    _bleAdapterSub = FlutterBluePlus.adapterState.listen((state) {
+  void _listenBleAdapterState(Stream<BluetoothAdapterState> stream) {
+    _bleAdapterSub = stream.listen((state) {
       _bleAdapterState = state;
       notifyListeners();
+    }, onError: (Object error, StackTrace stack) {
+      // WHY: a missing/unavailable adapter must not take the app down.
+      debugPrint('BLE: adapter state unavailable ($error)');
     });
   }
   
