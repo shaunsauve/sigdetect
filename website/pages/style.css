@@ -1,0 +1,52 @@
+/* sigdetect - Snow Creek Software sub-pub */
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+/* The app's own palette: near-black ground, the mark's blue as the single accent.
+   The icon is #4FC3F7 on #0B1220, so the page wears the same two colours. */
+:root{--bg:#0b1220;--bg-card:#121b2b;--text:#d6e2f2;--text-bright:#fff;--text-muted:#8ea3c0;--accent:#4fc3f7;--accent-light:#8fdcff;--border:rgba(255,255,255,.08);--border-accent:rgba(79,195,247,.28)}
+html{scroll-behavior:smooth}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.6;min-height:100vh;display:flex;flex-direction:column}
+a{color:var(--text-bright);text-decoration-color:rgba(255,255,255,.35);text-underline-offset:.15em}
+a:hover{color:var(--accent-light);text-decoration-color:currentColor}
+.wrap{width:100%;max-width:1080px;margin:0 auto;padding:0 1.5rem}
+.topbar{border-bottom:1px solid var(--border)}
+.topbar .wrap{display:flex;align-items:center;min-height:56px}
+.backlink{display:inline-flex;gap:.5rem;color:var(--text-muted);text-decoration:none;font-size:.9rem}
+.backlink:hover{color:var(--accent-light)}
+main{flex:1}
+.hero{text-align:center;padding:4rem 0 2.5rem}
+.hero-logo{width:84px;height:auto;margin-bottom:1.25rem;border-radius:18px}
+.hero h1{font-size:clamp(2rem,6vw,3.2rem);color:var(--text-bright);line-height:1.15;margin-bottom:1rem}
+.lede{max-width:40rem;margin:0 auto 1.5rem;font-size:1.1rem}
+.badges{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center;margin-bottom:1.5rem}
+.badge{font-size:.8rem;color:var(--text);border:1px solid var(--border-accent);border-radius:999px;padding:.15rem .8rem}
+.ctas{display:flex;flex-wrap:wrap;gap:.75rem;justify-content:center;margin-bottom:.6rem}
+.cta{display:inline-block;background:var(--accent);color:#04121e;text-decoration:none;font-weight:600;border-radius:10px;padding:.7rem 1.4rem}
+.cta:hover{filter:brightness(1.1)}
+.cta.alt{background:var(--bg-card);border:1px solid var(--border-accent);color:var(--text-bright)}
+.ctanote{text-align:center;font-size:.9rem;color:var(--text-muted)}
+.ctanote a{color:var(--accent-light)}
+.feature{padding:3rem 0}
+.feature .wrap{display:grid;grid-template-columns:1fr 1fr;gap:2.5rem;align-items:center}
+.feature.flip .copy{order:2}
+.copy h2{font-size:clamp(1.4rem,3.5vw,1.9rem);color:var(--text-bright);margin-bottom:.75rem;line-height:1.25}
+.copy p{margin-bottom:.75rem}
+.copy ul{margin-left:1.1rem}
+.copy li{margin-bottom:.35rem}
+.shot{width:100%;height:auto;border:1px solid var(--border);border-radius:14px;background:var(--bg-card)}
+.howto{background:var(--bg-card);border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.steps{list-style:none;counter-reset:step;display:grid;grid-template-columns:repeat(3,1fr);gap:1.25rem;margin-top:1.5rem}
+.steps li{counter-increment:step;background:var(--bg);border:1px solid var(--border);border-radius:14px;padding:1.25rem}
+.steps li::before{content:counter(step);display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:var(--accent);color:#04121e;font-weight:700;margin-bottom:.6rem}
+.steps b{display:block;color:var(--text-bright);margin-bottom:.3rem}
+.privacy{background:var(--bg-card);border-top:1px solid var(--border)}
+.privacy .wrap{max-width:46rem}
+.privacy h2{color:var(--text-bright);margin-bottom:.6rem}
+.privacy ul{margin-left:1.1rem}
+.privacy li{margin-bottom:.4rem}
+footer{border-top:1px solid var(--border);padding:1.75rem 0;color:var(--text-muted);font-size:.88rem}
+footer .wrap{display:flex;flex-wrap:wrap;gap:1rem;align-items:center;justify-content:space-between}
+@media (max-width:820px){
+  .feature .wrap{grid-template-columns:1fr}
+  .feature.flip .copy{order:0}
+  .steps{grid-template-columns:1fr}
+}

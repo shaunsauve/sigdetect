@@ -97,3 +97,75 @@ payload) are implemented only as the never-wired hook described below.
   It is also private on GitHub.
 - **A debug screen is reachable from the shipped UI** — `ble_test_screen.dart` is
   pushed from `scan_screen.dart`.
+
+---
+
+## E9: House style, announcements, analytics and brand panel
+
+**Intent.** sigdetect is laid out the way the operator's other products are laid out —
+`freeloadr/<site>/pubs/<pub>/` for the published tree, `website/` for the pub root,
+`.freeloadr/config.json` for the binding, `docs/brand/` for the mark — and it carries
+the two server-driven features those products carry: announcements the operator can
+push without an app release, and an opt-in analytics ping riding the same request.
+
+**Why-chain.**
+
+- *Why this, why now:* E8 made the app publicly releasable; it did not make it
+  *house style*. The two sibling repos (freeloadr, onyx-tasks) share a layout and a
+  wire protocol, and sigdetect is now a third product in that family. A stranger who
+  knows one of them should find the other recognisable, and the operator should be
+  able to push an announcement to all of them the same way.
+- *What user/vision intent it serves:* VISION's distribution model is white-label
+  builds of one app; this makes the *operator's own* build of it a first-class product
+  on the operator's own site, with the same announcement and analytics machinery.
+- *Why now and not later:* the announcement function is a Go module that must
+  cross-compile against the freeloadr SDK by relative path
+  (`../../../../../../../freeloadr/sdk`), so it only builds while the two repos are
+  siblings under one parent. Deferring it risks the layout being frozen without it.
+
+**Done means.** A1–A9 in `docs/ACCEPTANCE.md` (E9 section).
+
+**Priority.** 2 — runs after E8; E8's public release is the prerequisite.
+
+**Stream.** `release` — same stream as E8, continuing on the same branch.
+
+**Readiness.** Drivable. Every piece is either in-repo or reachable over the
+operator's own infrastructure.
+
+**What the reference repos establish (measured 2026-12-24).**
+
+| Concern | freeloadr / onyx-tasks pattern | What sigdetect does |
+|---|---|---|
+| Pub tree | `freeloadr/<site>/pubs/<pub>/` holds the published files, with a `PUBLISHING.md` runbook beside them | Mirror it, so `sigdetect` sits where the operator expects |
+| Binding | `.freeloadr/config.json` — one binding per pub: name, path, root | Already done: `sigdetect` → `/sigdetect`, root `website` |
+| Announcements | a Go function at `website/functions/latest_announcement/`, `//go:embed`-ing `announcements/*.html`, served at `/<pub>/fn/latest_announcement` | Same shape; the engine already serves onyx-tasks' function (HTTP 200, verified) |
+| Analytics | the announcement request carries `X-Install-Token`; the engine captures it (`install_ping.go`, present in the deployed engine) into the `app_pings` collection | Same; **opt-in only**, and the token carries counters, never the user's searches |
+| Brand | `docs/brand/` — `README.md`, `tokens.json` (geometry + colour + forbidden modifications), `vector/` (six SVG surfaces), `contact-sheet.png` | Same, with sigdetect's own mark |
+| Landing page | a `website/pages/` pub served on the site, linked from the site homepage and the more-apps listing | Already published at `https://snowcreeksoftware.com/sigdetect`; needs the logo, tiles and copy aligned with the final mark |
+
+**Two findings that change the plan.**
+
+1. **The deployed engine is 115 commits behind source and lacks the site-branding
+   route** (`POST /admin/sites/{site}/identity/blobs`, added in `392e7ba`). The
+   `snowcreeksoftware` workspace push fails with `upload branding HTTP 404` — a
+   pre-existing failure, reproducible with the operator's tree unmodified. The
+   `sigdetect` workspace pushes because it declares no branding, so it was unaffected.
+   Publishing the site's home and more-apps tiles therefore needs the engine
+   redeployed (`freeloadr nas deploy`), which is the operator's call.
+2. **Announcements do not need the plugin.** The plugin install command also landed
+   after the deployed engine, but onyx-tasks' announcement function is a *hand-written
+   Go function* in its pub and the deployed engine already serves it at
+   `/onyx-tasks/fn/latest_announcement` (HTTP 200, verified). sigdetect takes the
+   same route, so the announcement and analytics work lands without an engine change.
+
+**Assumptions recorded.**
+
+4. **The announcement analytics is opt-in and carries counters, not the user's
+   searches.** ADR-001's token carries install id, platform, app version, build,
+   opt-in, OS major, locale, launch count, days since install, and two generic
+   counters. It must not carry the search strings: the removed E8-T1 telemetry did
+   exactly that, and shipping it again under a new name would defeat the reason it
+   was removed.
+5. **The site identity is the operator's, not sigdetect's.** `snowcreeksoftware.com`
+   stays the canonical site for all three products, as it is for onyx-tasks and
+   minion. sigdetect gets its own pub and its own page under it.

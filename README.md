@@ -2,7 +2,7 @@
 
 Find nearby wireless devices by name and home in on them using audio proximity feedback, like a metal detector for Wi-Fi and Bluetooth.
 
-**Project site:** <https://sigdetect.dev>
+**Project site:** <https://snowcreeksoftware.com/sigdetect>
 
 ## Quick Start
 
@@ -12,9 +12,9 @@ Find nearby wireless devices by name and home in on them using audio proximity f
 ## Install
 
 - **Android** — the app ships as a release APK. Download it from the project
-  site (<https://sigdetect.dev>) and install it on your device (Android asks
-  you to allow installs from that source the first time), or build it yourself
-  with `flutter build apk --release`.
+  site (<https://snowcreeksoftware.com/sigdetect>) and install it on your device
+  (Android asks you to allow installs from that source the first time), or build
+  it yourself with `flutter build apk --release`.
 - **iOS** — not published yet. iOS builds are experimental and cannot scan
   Wi-Fi networks; the release is Android-first.
 

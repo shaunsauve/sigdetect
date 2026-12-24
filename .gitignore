@@ -125,3 +125,6 @@ service-account*.json
 # Gradle's per-machine build cache. It was tracked by accident and is ~18 MB of
 # machine-local state — it must not ship in a public repository.
 android/.gradle/
+
+# Freeloadr workspace config — holds the engine API key. Never commit it.
+.freeloadr/

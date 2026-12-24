@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>sigdetect - find nearby wireless devices by sound</title>
+  <meta name="description" content="sigdetect finds nearby Bluetooth and WiFi devices by name and homes in on them by ear. Type part of a device name and walk towards it while the beep quickens. Android and iOS, free, open source, and it collects nothing.">
+  <link rel="icon" type="image/svg+xml" href="assets/sigdetect_icon.svg">
+  <link rel="stylesheet" href="style.css?v=2026-12-24">
+</head>
+<body>
+  <nav class="topbar" aria-label="Site">
+    <div class="wrap"><a class="backlink" href="https://snowcreeksoftware.com"><span aria-hidden="true">&larr;</span> Snow Creek Software</a></div>
+  </nav>
+  <main>
+    <header class="hero">
+      <div class="wrap">
+        <img class="hero-logo" src="assets/sigdetect_icon.svg" alt="The sigdetect mark: a single audio pulse on a flat baseline">
+        <h1>Find it by sound.</h1>
+        <p class="lede">sigdetect finds nearby Bluetooth and WiFi devices by name and homes in on them by ear. Type part of a device name, start scanning, and walk towards it &mdash; the beep quickens as the signal gets stronger. Like a metal detector for WiFi and Bluetooth.</p>
+        <div class="badges">
+          <span class="badge">Android</span>
+          <span class="badge">iOS</span>
+          <span class="badge">No account</span>
+          <span class="badge">No ads</span>
+          <span class="badge">Collects nothing</span>
+          <span class="badge">MIT licensed</span>
+        </div>
+        <div class="ctas">
+          <a class="cta" href="https://github.com/shaunsauve/sigdetect/releases">Download</a>
+          <a class="cta alt" href="https://github.com/shaunsauve/sigdetect">Source on GitHub</a>
+        </div>
+        <p class="ctanote">Version 1.0.0 &middot; <a href="https://github.com/shaunsauve/sigdetect/releases">All releases</a> &middot; <a href="privacy.html">Privacy</a></p>
+      </div>
+    </header>
+
+    <section class="feature">
+      <div class="wrap">
+        <div class="copy">
+          <h2>Type part of the name</h2>
+          <p>You do not need the exact name. Type <b>Office</b> and it matches <b>Office-AP-3F</b>; type <b>Tag</b> and it matches every tag whose advertised name contains it. Matching is case-insensitive, across both Bluetooth and WiFi.</p>
+          <ul>
+            <li>Bluetooth Low Energy and WiFi access points, side by side</li>
+            <li>A signal-strength reading for every match</li>
+            <li>Discovery tone when a device appears, loss tone when it goes</li>
+          </ul>
+        </div>
+        <img class="shot" src="assets/images/sigdetect_start.png" alt="The sigdetect start screen: a large Start button with the words Swipe or press Start to begin beneath it, and the speaker, help and settings buttons in the top right" width="800" height="1578" loading="lazy">
+      </div>
+    </section>
+
+    <section class="feature flip">
+      <div class="wrap">
+        <div class="copy">
+          <h2>Walk towards the beep</h2>
+          <p>The beep is the point. It starts slow when the signal is weak and quickens as you close in, so you can keep your eyes on the wall instead of the screen. It is a metal detector you carry, not a chart you read.</p>
+          <ul>
+            <li>Proximity pulse mapped from signal strength, with smoothing so the rate does not jump</li>
+            <li>Speaker toggle, so it can stay silent when you need it to</li>
+            <li>Haptic feedback alongside the audio</li>
+          </ul>
+        </div>
+        <img class="shot" src="assets/images/sigdetect_proximity.png" alt="The sigdetect proximity view: a matched WiFi access point named Office-AP-3F with a LIVE badge, a signal-strength reading of -50 dBm and a signal bar" width="800" height="1578" loading="lazy">
+      </div>
+    </section>
+
+    <section class="howto">
+      <div class="wrap">
+        <h2 style="color:#fff">How it works</h2>
+        <ol class="steps">
+          <li>
+            <b>Grant permissions</b>
+            Bluetooth and location on Android, Bluetooth on iOS. Location is needed only because Android requires it to enumerate nearby WiFi and Bluetooth devices.
+          </li>
+          <li>
+            <b>Type a name and scan</b>
+            Press start, or swipe to the other mode. Matches appear as they are found, with their signal strength.
+          </li>
+          <li>
+            <b>Follow the sound</b>
+            Leave the speaker on and walk towards the beep. It quickens as you get closer. Stop when it is fastest.
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="privacy">
+      <div class="wrap">
+        <h2>It collects nothing</h2>
+        <p>sigdetect has no account, no server and no analytics. Every scan happens on your device, and nothing about what you scan leaves it.</p>
+        <ul>
+          <li>No network permission in the shipped build: the app cannot open a socket at all.</li>
+          <li>No location, WiFi or device identifiers are transmitted, because nothing is transmitted.</li>
+          <li>Your recent searches are stored on your device only, and you can clear them from the app.</li>
+        </ul>
+        <p><a href="privacy.html">Read the full privacy policy</a> &middot; <a href="https://github.com/shaunsauve/sigdetect/blob/main/LICENSE">MIT licence</a></p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>sigdetect &mdash; free and open source, from <a href="https://snowcreeksoftware.com">Snow Creek Software</a></span>
+      <span><a href="https://github.com/shaunsauve/sigdetect">GitHub</a> &middot; <a href="privacy.html">Privacy</a> &middot; <a href="https://github.com/shaunsauve/sigdetect/issues">Report an issue</a></span>
+    </div>
+  </footer>
+</body>
+</html>

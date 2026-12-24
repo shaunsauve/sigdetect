@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Privacy - sigdetect</title>
+  <meta name="description" content="sigdetect collects nothing. No account, no server, no analytics, no network permission in the shipped build. Scans happen on your device.">
+  <link rel="icon" type="image/svg+xml" href="assets/sigdetect_icon.svg">
+  <link rel="stylesheet" href="style.css?v=2026-12-24">
+</head>
+<body>
+  <nav class="topbar" aria-label="Site">
+    <div class="wrap"><a class="backlink" href="https://snowcreeksoftware.com"><span aria-hidden="true">&larr;</span> Snow Creek Software</a></div>
+  </nav>
+  <main>
+    <header class="hero">
+      <div class="wrap">
+        <img class="hero-logo" src="assets/sigdetect_icon.svg" alt="The sigdetect mark: a single audio pulse on a flat baseline">
+        <h1>sigdetect collects nothing.</h1>
+        <p class="lede">No account, no server, no analytics, and no network permission at all. Every scan happens on your device, and nothing about what you scan leaves it.</p>
+      </div>
+    </header>
+
+    <section class="privacy">
+      <div class="wrap">
+        <h2>What this means, concretely</h2>
+        <ul>
+          <li><b>No network permission.</b> The shipped build does not declare <code>android.permission.INTERNET</code>. An app without that permission cannot open a network connection at all &mdash; so even a mistake in the code could not send your data anywhere.</li>
+          <li><b>No account, no sign-in, no server.</b> There is nothing to log into and nothing to log in to.</li>
+          <li><b>No location, WiFi or device identifiers are transmitted.</b> Not because they are hidden &mdash; because nothing is transmitted. The app reads nearby device names and signal strengths to show them to you, and stops there.</li>
+          <li><b>Your recent searches stay on your device.</b> They are stored locally so you can pick one again, and you can clear them from the app.</li>
+          <li><b>No third-party SDKs.</b> Nothing in the app is an analytics or advertising library, because there is nothing to report to.</li>
+        </ul>
+
+        <h2>What the app does need permissions for</h2>
+        <p>Two permissions look alarming and are not:</p>
+        <ul>
+          <li><b>Bluetooth</b> &mdash; to scan for nearby Bluetooth Low Energy devices and read their signal strength. No pairing, no access to your device's data.</li>
+          <li><b>Location</b> &mdash; on Android, the operating system requires a location permission to enumerate nearby WiFi access points and Bluetooth devices. It is a platform requirement, not sigdetect asking for your position, and sigdetect does not send it anywhere.</li>
+        </ul>
+
+        <h2>The one network request in the source</h2>
+        <p>Earlier builds of sigdetect contained an &ldquo;announcement&rdquo; feature that fetched a message from a remote endpoint. It was never finished, its endpoint was a placeholder, and it collected more than it should have. It has been removed: the code, the permission, the dependencies and the user interface for it are all gone from the shipped build.</p>
+
+        <h2>Openness</h2>
+        <p>sigdetect is free and open source under the MIT licence. You can read every line of what it does, build it yourself, and check the claims on this page against the source.</p>
+        <ul>
+          <li><a href="https://github.com/shaunsauve/sigdetect">Source on GitHub</a></li>
+          <li><a href="https://github.com/shaunsauve/sigdetect/blob/main/LICENSE">The MIT licence</a></li>
+          <li><a href="https://github.com/shaunsauve/sigdetect/issues">Report a privacy problem</a></li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>sigdetect &mdash; free and open source, from <a href="https://snowcreeksoftware.com">Snow Creek Software</a></span>
+      <span><a href="https://github.com/shaunsauve/sigdetect">GitHub</a> &middot; <a href="privacy.html">Privacy</a> &middot; <a href="index.html">Home</a></span>
+    </div>
+  </footer>
+</body>
+</html>
