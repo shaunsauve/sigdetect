@@ -305,35 +305,39 @@ class _ScanScreenState extends State<ScanScreen> {
   void _showHelpDialog(BuildContext context) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1A1A),
-        title: const Text('sigdetect', style: TextStyle(color: Colors.white)),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(child: const Icon(Icons.radar, size: 64, color: Colors.blueAccent)),
-              const SizedBox(height: 16),
-              const Text('Made with ❤️ by', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, fontSize: 14)),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text('Snow Creek Software', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
-                  IconButton(
-                    icon: const Icon(Icons.open_in_new, size: 16, color: Colors.blueAccent),
-                    onPressed: () => launchUrl(Uri.parse('https://snowcreeksoftware.com'), mode: LaunchMode.externalApplication),
-                  ),
-                ],
-              ),
-              const Divider(color: Colors.white10, height: 24),
-              const Text('Hardware Guides', style: TextStyle(color: Colors.white38, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.0)),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.wifi, size: 16),
-                label: const Text('WiFi Optimization'),
-                style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white10), minimumSize: const Size(double.infinity, 44)),
-                onPressed: () => _showHelp(context, 'WiFi Optimization', '''Android limits WiFi scans to once every 30 seconds by default. To enable real-time detection:
+      builder: (context) {
+        // WHY: the gear can be hidden permanently, so the help dialog is the
+        // one affordance that survives its removal and has to carry the way back.
+        final state = context.read<AppState>();
+        return AlertDialog(
+          backgroundColor: const Color(0xFF1A1A1A),
+          title: const Text('sigdetect', style: TextStyle(color: Colors.white)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(child: const Icon(Icons.radar, size: 64, color: Colors.blueAccent)),
+                const SizedBox(height: 16),
+                const Text('Made with ❤️ by', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, fontSize: 14)),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Text('Snow Creek Software', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+                    IconButton(
+                      icon: const Icon(Icons.open_in_new, size: 16, color: Colors.blueAccent),
+                      onPressed: () => launchUrl(Uri.parse('https://snowcreeksoftware.com'), mode: LaunchMode.externalApplication),
+                    ),
+                  ],
+                ),
+                const Divider(color: Colors.white10, height: 24),
+                const Text('Hardware Guides', style: TextStyle(color: Colors.white38, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.0)),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.wifi, size: 16),
+                  label: const Text('WiFi Optimization'),
+                  style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white10), minimumSize: const Size(double.infinity, 44)),
+                  onPressed: () => _showHelp(context, 'WiFi Optimization', '''Android limits WiFi scans to once every 30 seconds by default. To enable real-time detection:
 
 1. Enable Developer Options: Go to Settings -> About Phone -> Tap "Build Number" 7 times.
 2. Search Settings for "WiFi scan throttling".
@@ -342,28 +346,44 @@ class _ScanScreenState extends State<ScanScreen> {
 Common locations:
 • Samsung: Settings -> Developer Options -> Networking
 • Pixel/Stock: Settings -> System -> Developer Options -> Networking'''),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.bluetooth, size: 16),
-                label: const Text('BLE Detection'),
-                style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white10), minimumSize: const Size(double.infinity, 44)),
-                onPressed: () => _showHelp(context, 'BLE Detection', '''Bluetooth devices do not send signals constantly. They "advertise" at fixed intervals (usually 100ms to 2s).
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.bluetooth, size: 16),
+                  label: const Text('BLE Detection'),
+                  style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white10), minimumSize: const Size(double.infinity, 44)),
+                  onPressed: () => _showHelp(context, 'BLE Detection', '''Bluetooth devices do not send signals constantly. They "advertise" at fixed intervals (usually 100ms to 2s).
 
 Why devices disappear:
 • Cycle Miss: The hardware scan finished exactly between advertisement packets.
 • OS Sleep: Android sometimes puts the Bluetooth chip in a low-power state.
 • Grace Period: Adjust the "Grace Period" slider in Settings to keep devices in the list longer after a miss.'''),
-              ),
-              const SizedBox(height: 16),
-              Center(child: Text('v$appVersion (build $appBuild)', style: const TextStyle(color: Colors.white38, fontSize: 11))),
-            ],
+                ),
+                if (!state.showConfigIcon) ...[
+                  const SizedBox(height: 16),
+                  const Divider(color: Colors.white10, height: 24),
+                  const Text('Settings Icon Hidden', style: TextStyle(color: Colors.white38, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.0)),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.settings, size: 16),
+                    label: const Text('Show settings icon'),
+                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white10), minimumSize: const Size(double.infinity, 44)),
+                    onPressed: () {
+                      state.setConfigIconVisible(true);
+                      Navigator.pop(context);
+                    },
+                  ),
+                ],
+                const SizedBox(height: 16),
+                Center(child: Text('v$appVersion (build $appBuild)', style: const TextStyle(color: Colors.white38, fontSize: 11))),
+              ],
+            ),
           ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
-        ],
-      ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
+          ],
+        );
+      },
     );
   }
 
@@ -424,7 +444,7 @@ Why devices disappear:
                               builder: (ctx) => AlertDialog(
                                 backgroundColor: const Color(0xFF1A1A1A),
                                 title: const Text('Confirm Hide', style: TextStyle(color: Colors.white)),
-                                content: const Text('Warning: This saves config and prevents access to this dialog in future. Are you sure?', style: TextStyle(color: Colors.white70)),
+                                content: const Text('Warning: This saves the choice and hides the gear icon. You can bring it back from the Help dialog at any time. Are you sure?', style: TextStyle(color: Colors.white70)),
                                 actions: [
                                   TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
                                   TextButton(
@@ -442,7 +462,7 @@ Why devices disappear:
                             state.setConfigIconVisible(true);
                           }
                         }, 
-                        'Hide gear icon. To bring it back, clear the app data in system settings and reopen sigdetect.'
+                        'Hide gear icon. To bring it back, open Help with the ? button in the header and tap "Show settings icon".'
                       ),
                       const SizedBox(height: 4),
                       Row(
