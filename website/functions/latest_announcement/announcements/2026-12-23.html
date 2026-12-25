@@ -1,0 +1,52 @@
+<!-- sigdetect 1.0.0 — the first public release.
+     Authored as a FRAGMENT, not a full HTML document: the app injects this into
+     the body of its own dark shell, so a nested <html>/<head> with a
+     body{background:...} rule repaints the whole page and the announcement lands
+     looking like a different app. Style hooks provided by the shell: h2, p, ul,
+     li, b, a, .divider. Anything else needs a scoped rule below that never
+     targets html or body. -->
+<style>
+  .ann-badge {
+    display: inline-block;
+    background: rgba(79, 195, 247, 0.16);
+    border: 1px solid rgba(79, 195, 247, 0.35);
+    color: #8fdcff;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+  .ann-date {
+    font-size: 11px;
+    opacity: 0.55;
+    margin: 6px 0 14px;
+  }
+</style>
+
+<span class="ann-badge">Version 1.0.0</span>
+<div class="ann-date">December 23, 2026</div>
+
+<p>sigdetect finds nearby wireless devices by name and homes in on them <b>by ear</b>.
+Type part of a device name, start scanning, and walk towards it &mdash; the beep
+quickens as the signal gets stronger. It is a metal detector for Wi-Fi and Bluetooth.</p>
+
+<h2>What it does</h2>
+<ul>
+  <li>Scans <b>Bluetooth Low Energy</b> and <b>Wi-Fi access points</b> side by side.</li>
+  <li>Matches on <b>part</b> of a name &mdash; type <b>Office</b> and it finds
+      <b>Office-AP-3F</b>.</li>
+  <li>Shows a signal-strength reading for every match, with discovery and loss
+      tones as devices appear and disappear.</li>
+</ul>
+
+<h2>What it does not do</h2>
+<p>There is no account, no server, and no copy of anything you scan. The app ships
+<b>without the internet permission</b>, so it cannot send anything even by mistake.
+Your recent searches stay on the device.</p>
+
+<div class="divider"></div>
+
+<p>Something broken or missing? A one-line report from a real user is worth more
+than a week of guessing &mdash; the issue tracker is linked from the project site.</p>

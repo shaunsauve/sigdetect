@@ -1,0 +1,16 @@
+{
+  "description": "Returns the most recent announcement strictly newer than input.newer_than (ISO date). 204 when nothing newer.",
+  "input": {
+    "newer_than": { "type": "string", "format": "iso-date", "required": false, "example": "2024-01-01" }
+  },
+  "output": {
+    "type": "html|empty",
+    "status": [200, 204],
+    "headers": ["X-Announcement-Date", "X-Announcement-Persistent"]
+  },
+  "examples": [
+    { "input": { "newer_than": "2020-01-01" }, "returns": "<html>...latest announcement HTML...</html>" },
+    { "input": { "newer_than": "2099-01-01" }, "returns": "(204 No Content)" }
+  ],
+  "data": {}
+}
