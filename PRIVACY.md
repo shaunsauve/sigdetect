@@ -87,8 +87,10 @@ contacts, no storage, no phone state.
 
 ## Children
 
-sigdetect is a general-audience utility and collects nothing from anyone,
-including children.
+sigdetect is a general-audience utility and is not directed at children. It
+collects nothing about anyone, including children: the announcement request
+carries no personal data, and the optional install token identifies an app
+install, not a person.
 
 ## Third parties
 
