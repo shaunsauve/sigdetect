@@ -179,7 +179,9 @@ def build_rasters():
     for name, size in ios_slots.items():
         render(master, os.path.join(IOS_ICONSET, name), size)
 
-    # The site: the mark alone is the logo; the tile is the favicon.
+    # The site: the mark alone is the logo; the square master is the favicon.
+    # The tile icon (on the Snow Creek homepage and the more-apps listing) is the
+    # same master, so the mark cannot be two interpretations across repos.
     x0, y0, x1, y1 = drawn_bbox(POINTS, STROKE)
     pad = 8
     view = f"{x0 - pad} {y0 - pad} {x1 - x0 + 2 * pad} {y1 - y0 + 2 * pad}"
@@ -188,6 +190,13 @@ def build_rasters():
             f'{stroke_body(POINTS, STROKE, INK)}</svg>\n')
     write(os.path.join(SITE_ASSETS, "sigdetect_icon.svg"), logo)
     write(os.path.join(SITE_ASSETS, "sigdetect_favicon.svg"), master)
+
+    # The Snow Creek tile icon, if that workspace is a sibling checkout.
+    tile = os.path.join(os.path.dirname(ROOT), "snowcreeksoftware", "website", "pages",
+                        "assets", "images", "projects", "sigdetect_icon.png")
+    if os.path.isdir(os.path.dirname(tile)):
+        render(master, tile, 256)
+        print(f"wrote {tile} (256px)")
 
 
 def build_android_adaptive():
