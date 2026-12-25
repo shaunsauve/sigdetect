@@ -8,12 +8,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import '../models/scanned_device.dart';
 import '../models/match_result.dart';
+import '../models/announcement.dart';
 import '../services/ble_scanner.dart';
 import '../services/wifi_scanner.dart';
 import '../services/match_engine.dart';
 import '../services/permission_handler.dart';
 import '../services/audio_engine.dart';
 import '../services/search_history.dart';
+import 'announcement_controller.dart';
 
 class _MovingAverage {
   final int size;
@@ -41,6 +43,23 @@ class AppState extends ChangeNotifier {
   String? _androidManufacturer;
   String? _androidModel;
   int? _androidSdkInt;
+
+  /// The announcement surface (ADR-001): what the server has sent, what the
+  /// user has already been shown, and the analytics consent.
+  ///
+  /// WHY it lives here: the app has one place that knows what the server
+  /// said, and every surface (the startup dialog, the Help entry, the
+  /// settings switch) reads the same state from it.
+  late final AnnouncementController _announcements;
+
+  /// The device identifiers matched during this launch, and how many devices
+  /// this install has matched in total.
+  ///
+  /// WHY a count and not the devices: the counter says how much the app
+  /// found; which device it found says where the user is and what hardware is
+  /// nearby. Only the count is ever reported.
+  final Set<String> _matchedDeviceIds = {};
+  int _matchedDeviceCount = 0;
 
   String _query = '';
   String _wifiQuery = '';
@@ -109,7 +128,13 @@ class AppState extends ChangeNotifier {
   @visibleForTesting
   static Stream<BluetoothAdapterState>? adapterStateStreamOverride;
 
-  AppState() { _initDeviceInfo(); _initPrefs(); _bindBleDebug(); _listenBleAdapterState(adapterStateStreamOverride ?? FlutterBluePlus.adapterState); _audioEngine.onPulse = () => notifyListeners(); }
+  AppState({AnnouncementController? announcements}) {
+    _announcements = announcements ?? AnnouncementController(matchedDeviceCount: () => _matchedDeviceCount);
+    // WHY a listener: the announcement arrives from the network after the
+    // screen is up, and the app has to hear about it to show it.
+    _announcements.addListener(notifyListeners);
+    _initDeviceInfo(); _initPrefs(); _bindBleDebug(); _listenBleAdapterState(adapterStateStreamOverride ?? FlutterBluePlus.adapterState); _audioEngine.onPulse = () => notifyListeners();
+  }
 
   // Getters
   String get query => _query;
@@ -147,6 +172,33 @@ class AppState extends ChangeNotifier {
   List<String> get wifiHistory => _prepHistory('wifi_history');
   List<String> get bleHistory => _prepHistory('ble_history');
   List<String> get combinedHistory => _prepHistory('combined_history');
+
+  /// The announcement waiting to be shown at startup, if any.
+  ///
+  /// Null once the user has seen the announcement the server dated — the
+  /// date is what makes an announcement distinct, not its wording.
+  Announcement? get announcement => _announcements.pendingAnnouncement;
+
+  /// The newest announcement the server has sent, shown or not. The Help
+  /// dialog's entry reads this one.
+  Announcement? get lastAnnouncement => _announcements.lastAnnouncement;
+
+  /// The date of the announcement the user has already been shown, verbatim
+  /// from the server's `X-Announcement-Date`.
+  String? get lastShownAnnouncementDate => _announcements.lastShownDate;
+
+  /// Whether the first-run analytics consent prompt is still owed.
+  bool get needsAnalyticsConsent => _announcements.needsConsent;
+
+  /// Whether the user consented to the extended analytics fields.
+  bool get analyticsOptIn => _announcements.analyticsOptIn;
+
+  /// Records the user's answer to the analytics consent prompt.
+  void setAnalyticsOptIn(bool value) => _announcements.setAnalyticsOptIn(value);
+
+  /// Records that the startup announcement has been read, and applies
+  /// ADR-001's dismissal rule to the cached copy.
+  void dismissAnnouncement() => _announcements.dismissPending();
 
   List<ScanUpdate> get bleUpdateHistory => List.unmodifiable(_bleUpdateHistory);
   List<ScanUpdate> get wifiUpdateHistory => List.unmodifiable(_wifiUpdateHistory);
@@ -204,8 +256,12 @@ class AppState extends ChangeNotifier {
     _speakerEnabled = _prefs?.getBool('speaker_enabled') ?? true;
     _bleGracePeriod = _prefs?.getInt('ble_grace_period') ?? 1;
     _searchHistory = SearchHistory(_prefs!);
+    _matchedDeviceCount = _prefs?.getInt('matched_device_count') ?? 0;
     _audioEngine.enabled = _speakerEnabled;
     notifyListeners();
+    // WHY here and not in the constructor: the announcement fetch carries the
+    // counters, and they are only right once the persisted state is loaded.
+    unawaited(_announcements.init());
   }
 
   void _bindBleDebug() {
@@ -403,6 +459,19 @@ class AppState extends ChangeNotifier {
       effectiveMatched = results;
     }
 
+    // WHY count devices and keep them local: the counter answers "how much
+    // has this install found", and it is the only part that ever leaves the
+    // device. A device met again in a later session counts again — it is a
+    // measure of activity, not a registry of hardware.
+    var newMatches = 0;
+    for (final device in effectiveMatched) {
+      if (_matchedDeviceIds.add(device.id)) newMatches++;
+    }
+    if (newMatches > 0) {
+      _matchedDeviceCount += newMatches;
+      _prefs?.setInt('matched_device_count', _matchedDeviceCount);
+    }
+
     _updateSmoothing(effectiveMatched); _handleAudioEvents(matchResult);
     _matchedDevices = effectiveMatched.map((d) {
       final smoothed = _smoothedRssi[d.id] ?? d.rssi.toDouble();
@@ -521,5 +590,5 @@ class AppState extends ChangeNotifier {
   }
 
   @override
-  void dispose() { _bleAdapterSub?.cancel(); _bleDebugSub?.cancel(); _bleLoopTimer?.cancel(); _bleScanner.dispose(); _wifiScanner.dispose(); _audioEngine.dispose(); super.dispose(); }
+  void dispose() { _announcements.removeListener(notifyListeners); _announcements.dispose(); _bleAdapterSub?.cancel(); _bleDebugSub?.cancel(); _bleLoopTimer?.cancel(); _bleScanner.dispose(); _wifiScanner.dispose(); _audioEngine.dispose(); super.dispose(); }
 }

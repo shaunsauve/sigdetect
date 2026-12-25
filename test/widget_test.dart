@@ -3,8 +3,20 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sigdetect/main.dart';
+import 'package:sigdetect/models/announcement.dart';
+import 'package:sigdetect/services/announcement_service.dart';
+import 'package:sigdetect/state/announcement_controller.dart';
 import 'package:sigdetect/state/app_state.dart';
 import 'package:sigdetect/ui/scan_screen.dart';
+
+/// A service that never opens a socket: the app fetches announcements on
+/// cold start, and a test may not depend on the network.
+class _OfflineAnnouncementService extends AnnouncementService {
+  _OfflineAnnouncementService() : super(baseUri: Uri.parse('https://example.invalid'));
+
+  @override
+  Future<Announcement?> fetch({String? newerThan, String? installToken}) async => null;
+}
 
 void main() {
   setUp(() {
@@ -13,7 +25,9 @@ void main() {
     AppState.adapterStateStreamOverride =
         Stream<BluetoothAdapterState>.value(BluetoothAdapterState.on);
     // WHY: no persisted state, so the screen always starts from the defaults.
-    SharedPreferences.setMockInitialValues({});
+    // The consent prompt is marked as already answered so the test starts on
+    // the app's own screen rather than on a modal.
+    SharedPreferences.setMockInitialValues({'ann_consent_asked': true});
   });
 
   tearDown(() {
@@ -21,7 +35,8 @@ void main() {
   });
 
   testWidgets('App renders scan screen', (WidgetTester tester) async {
-    await tester.pumpWidget(const SigdetectApp());
+    final announcements = AnnouncementController(service: _OfflineAnnouncementService());
+    await tester.pumpWidget(SigdetectApp(announcements: announcements));
     await tester.pumpAndSettle();
 
     // The app's single screen is built.

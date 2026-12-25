@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/scanned_device.dart';
 import '../main.dart' show appVersion, appBuild;
 import '../state/app_state.dart';
+import 'announcement_dialog.dart';
 import 'widgets/device_tile.dart';
 
 class ScanScreen extends StatefulWidget {
@@ -24,6 +25,14 @@ class _ScanScreenState extends State<ScanScreen> {
   final _wifiQueryController = TextEditingController();
   final _bleQueryController = TextEditingController();
   Timer? _ageTimer;
+
+  /// WHY a flag: the announcement and the consent prompt are both modal, and
+  /// two of them may not be on screen at once.
+  bool _announcementDialogOpen = false;
+
+  /// WHY a flag: a build may ask for the announcement check several times
+  /// before the frame is done, and only one check may be scheduled.
+  bool _announcementCheckScheduled = false;
 
   @override
   void initState() {
@@ -41,6 +50,54 @@ class _ScanScreenState extends State<ScanScreen> {
     _wifiQueryController.dispose();
     _bleQueryController.dispose();
     super.dispose();
+  }
+
+  /// WHY a post-frame callback: the announcement arrives from the network
+  /// after the screen is up, and a dialog may only be opened once the frame
+  /// that announced it has been built.
+  void _scheduleAnnouncementCheck(AppState state) {
+    if (_announcementCheckScheduled) return;
+    _announcementCheckScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _announcementCheckScheduled = false;
+      if (!mounted) return;
+      unawaited(_presentAnnouncement(state));
+    });
+  }
+
+  /// Shows what the server has sent: first the announcement that has not been
+  /// seen yet, then the first-run consent prompt.
+  ///
+  /// WHY the loop: a fetch that lands while a prompt is open still owes a
+  /// display, and the loop picks it up without a second entry point.
+  Future<void> _presentAnnouncement(AppState state) async {
+    if (!mounted || _announcementDialogOpen) return;
+    _announcementDialogOpen = true;
+    try {
+      while (mounted) {
+        final pending = state.announcement;
+        if (pending != null) {
+          await showAnnouncementDialog(context, pending);
+          if (!mounted) return;
+          // WHY here: the dismissal is what marks the announcement as seen,
+          // and the date it is marked with is the server's own date.
+          state.dismissAnnouncement();
+          continue;
+        }
+        if (state.needsAnalyticsConsent) {
+          final agreed = await showAnalyticsConsentDialog(
+            context,
+            initialValue: state.analyticsOptIn,
+          );
+          if (!mounted || agreed == null) return;
+          state.setAnalyticsOptIn(agreed);
+          continue;
+        }
+        return;
+      }
+    } finally {
+      _announcementDialogOpen = false;
+    }
   }
 
   void _showHelp(BuildContext context, String title, String content) {
@@ -151,6 +208,10 @@ class _ScanScreenState extends State<ScanScreen> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     _ensureAgeTimer(state.scanning);
+    // WHY every build: the announcement arrives from the network and the
+    // consent prompt is owed on first run — neither is something the screen
+    // can wait to be told about.
+    _scheduleAnnouncementCheck(state);
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -308,7 +369,9 @@ class _ScanScreenState extends State<ScanScreen> {
       builder: (context) {
         // WHY: the gear can be hidden permanently, so the help dialog is the
         // one affordance that survives its removal and has to carry the way back.
-        final state = context.read<AppState>();
+        // WHY watch: the analytics switch below changes the state, and the
+        // dialog has to show the new value without being reopened.
+        final state = context.watch<AppState>();
         return AlertDialog(
           backgroundColor: const Color(0xFF1A1A1A),
           title: const Text('sigdetect', style: TextStyle(color: Colors.white)),
@@ -358,6 +421,33 @@ Why devices disappear:
 • Cycle Miss: The hardware scan finished exactly between advertisement packets.
 • OS Sleep: Android sometimes puts the Bluetooth chip in a low-power state.
 • Grace Period: Adjust the "Grace Period" slider in Settings to keep devices in the list longer after a miss.'''),
+                ),
+                if (state.lastAnnouncement != null) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.campaign_outlined, size: 16),
+                    label: const Text('Announcements'),
+                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white10), minimumSize: const Size(double.infinity, 44)),
+                    onPressed: () {
+                      final last = state.lastAnnouncement;
+                      Navigator.pop(context);
+                      if (last != null) showAnnouncementDialog(context, last);
+                    },
+                  ),
+                ],
+                const SizedBox(height: 16),
+                const Divider(color: Colors.white10, height: 24),
+                const Text('Privacy', style: TextStyle(color: Colors.white38, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.0)),
+                SwitchListTile(
+                  value: state.analyticsOptIn,
+                  onChanged: (value) => state.setAnalyticsOptIn(value),
+                  contentPadding: EdgeInsets.zero,
+                  activeThumbColor: Colors.blueAccent,
+                  title: const Text('Anonymous usage statistics', style: TextStyle(color: Colors.white, fontSize: 14)),
+                  subtitle: const Text(
+                    'Never includes your searches, the devices you scan, or anything that identifies you or your phone.',
+                    style: TextStyle(color: Colors.white38, fontSize: 12),
+                  ),
                 ),
                 if (!state.showConfigIcon) ...[
                   const SizedBox(height: 16),
@@ -433,6 +523,13 @@ Why devices disappear:
                       _rowToggle(context, 'Show filter in basic mode', state.showFilterInBasic, (v) => state.setShowFilterInBasic(v), 'Show search string in Basic mode.'),
                       _rowToggle(context, 'Show LAST/NEXT counters', state.showCounters, (v) => state.setShowCounters(v), 'Show timing refresh timers.'),
                       _rowToggle(context, 'Default Sound', state.speakerEnabled, (v) => state.setSpeakerEnabled(v), 'Set whether sound is enabled by default.'),
+                      _rowToggle(
+                        context,
+                        'Anonymous usage statistics',
+                        state.analyticsOptIn,
+                        state.setAnalyticsOptIn,
+                        'Ride along with the announcement request: the app version, the platform, and counts of what this install holds. Never your searches, the devices you scan, or anything that identifies you or your phone.',
+                      ),
                       _rowToggle(
                         context, 
                         'Hide settings icon', 

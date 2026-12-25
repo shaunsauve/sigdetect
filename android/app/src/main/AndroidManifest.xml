@@ -1,5 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- WHY: the app fetches announcements from the operator's own site, and
+         that request doubles as the (opt-in) analytics ping. This is the only
+         network permission the app asks for; nothing else leaves the device. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- BLE permissions (Android 12+) -->
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
