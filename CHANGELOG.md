@@ -47,4 +47,4 @@ First public release of sigdetect — version 1.0.0, build 120.
 - Android-first release. The iOS build is not published yet and cannot scan
   Wi-Fi networks.
 - Licensed under the MIT licence — see [LICENSE](LICENSE).
-- Project site: <https://sigdetect.dev>
+- Project site: <https://snowcreeksoftware.com/sigdetect>

@@ -91,8 +91,8 @@ authoritative statement of what the app does with your data.
 
 ## Questions
 
-The project lives at <https://sigdetect.dev>. Questions about this policy or
-the code that backs it are best raised in the project's issue tracker.
+The project lives at <https://snowcreeksoftware.com/sigdetect>. Questions about this
+policy or the code that backs it are best raised in the project's issue tracker.
 
 ---
 
