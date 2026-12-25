@@ -4,6 +4,13 @@
 criteria, A1–A12, each naming the check that closes it and the evidence that counts. Authored
 2026-12-23; all twelve were run on 2026-12-23 and carry a verdict below.
 
+**Re-grade, 2026-12-23 (E9 supersedes two of them).** A2 and A11 were re-graded on the E9 tree
+(`9b0ba76`) and their wording rewritten, because their requirements changed: E9's assumption 4
+returns the `INTERNET` permission for the announcement fetch and its opt-in analytics ping, and
+assumption 5 makes the site identity the operator's. A6 was re-graded without a wording change —
+the mark was redrawn after the 2026-12-23 verdict, so that verdict's hashes described an artefact
+that no longer exists. The other nine criteria were not re-graded.
+
 **Method vocabulary** (the rungs used below):
 
 - `inspection` — read-only judgment over files and config, by a reviewer repeating a named command.
@@ -51,39 +58,54 @@ Verdict:   PASS — 2026-12-23 · `rg -n 'AnnouncementService|announcement_servi
            → exit 1, empty stdout; all four greps exit 1 empty, `ls lib/services/announcement_service.dart`
            → "No such file or directory", `rg -n -i 'announcement' lib/ui/scan_screen.dart` → exit 1
 
-### A2 — The shipped APK requests no INTERNET permission
-Covers:    E8 · F015 · N004
-Method:    read-back — the built release APK's own manifest
+### A2 — The shipped APK requests INTERNET, and uses it only for the announcement fetch and the opt-in analytics ping
+Covers:    E8 · F015 · N004 · E9 assumption 4 (the permission returns for the announcement fetch and its opt-in ping, and for nothing else)
+Method:    read-back — the built release APK's own manifest, and the request set in the source
 Check:     Build the release APK (shared flow, A12): `flutter build apk --release`. Then
            `~/Library/Android/sdk/build-tools/36.0.0/aapt2 dump permissions build/app/outputs/flutter-apk/app-release.apk`
-           lists no `android.permission.INTERNET`.
-           Source half: `rg -n 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml` — no output.
-Evidence:  the aapt2 dump lists only the Bluetooth, location and WiFi-state permissions. That
-           makes A1's claim platform-enforced: an app with no INTERNET permission cannot open a
-           socket, so no telemetry can escape even if a call site were missed. Flutter's own
-           `android/app/src/debug/AndroidManifest.xml` and `android/app/src/profile/AndroidManifest.xml`
-           keep INTERNET for hot reload — correct, and in no release artifact.
-           Read-back provenance, 2026-12-23: the release APK read back is the one built from
-           this commit (bf9bbcd) in the primary checkout — the release build run in this worktree
-           stops at signing (A12) — and the release build run here did produce
-           `build/app/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml`,
-           whose permission set is identical to the APK's and carries no INTERNET.
-           Amendment, 2026-12-23 (E9 supersedes this criterion): the verdict holds the tree as
-           it stands. E9 adds server-driven announcements and an opt-in analytics ping, and
-           both need INTERNET, so "requests no INTERNET permission" will become false by design.
-           The criterion must then say: "the release APK requests INTERNET, and the app makes
-           no network request other than the announcement fetch and the opt-in analytics ping" —
-           checked by `aapt2 dump permissions` showing INTERNET present, and by the request set
-           being limited to those two paths. It must not keep the absolute wording, which would
-           forbid the feature E9 adds.
-Red-proof: `android/app/src/main/AndroidManifest.xml:19` carries the INTERNET uses-permission
-           today, and the aapt2 dump of any release APK lists it.
-Ran-on:    2026-12-23 — read-back (release build + aapt2)
-Verdict:   PASS — 2026-12-23 · `aapt2 dump permissions` on the release APK → lists
-           BLUETOOTH_SCAN, BLUETOOTH_CONNECT, BLUETOOTH, BLUETOOTH_ADMIN, ACCESS_FINE_LOCATION,
-           ACCESS_COARSE_LOCATION, ACCESS_WIFI_STATE, CHANGE_WIFI_STATE only — no
-           android.permission.INTERNET; `rg -n 'android.permission.INTERNET'
-           android/app/src/main/AndroidManifest.xml` → exit 1, no output
+           lists `android.permission.INTERNET` — and it is the only network permission in that list.
+           Source half: `rg -n 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml` — one line.
+           Limit half: `rg -n 'HttpClient|package:http|Socket|WebSocket|http\.' lib/` — matches only
+           `lib/services/announcement_service.dart`, whose client resolves to exactly one destination
+           (base URL + `/fn/latest_announcement`), with the analytics token riding along on that
+           same request in the `X-Install-Token` header.
+Evidence:  the aapt2 dump of the APK built from this tree listing `android.permission.INTERNET`
+           alongside the Bluetooth, location and WiFi-state permissions — and no other network
+           permission (the AndroidX-generated `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` is not
+           one); the manifest grep hitting one line (`android/app/src/main/AndroidManifest.xml:6`);
+           the network-primitive grep naming only `lib/services/announcement_service.dart`, whose
+           base URL defaults to `https://snowcreeksoftware.com/sigdetect` and whose only path is
+           `/fn/latest_announcement`; and that endpoint answering live — HTTP 200 with the
+           announcement fragment and `x-announcement-date: 2026-12-23`, and 204 for a future
+           `newer_than`. The analytics ping is not a second request: it is the `X-Install-Token`
+           header on that one request, gated by the `ann_analytics_opt_in` pref (default on), and
+           carrying counters only — no search strings, no identifiers. Boundary, stated so the
+           criterion is not overstated: `lib/ui/scan_screen.dart:392` and
+           `lib/ui/announcement_fragment.dart:285` hand a URL to the OS browser via `url_launcher`;
+           the app opens nothing itself.
+           Read-back provenance, 2026-12-23: the APK read back is the one built **here**, from
+           `9b0ba76` — the upload keystore and `android/key.properties` (gitignored machine
+           files, never committed) were provisioned into this worktree for the run, so
+           `flutter build apk --release` completed here instead of stopping at signing as it did
+           on 2026-12-23.
+Red-proof: the old wording is red against this tree — the aapt2 dump of this APK lists
+           `android.permission.INTERNET` and `android/app/src/main/AndroidManifest.xml:6` carries
+           the uses-permission, so "requests no INTERNET permission" cannot hold. Under the
+           wording above the permission is what must be present, and it goes red the moment a
+           second request site appears in `lib/` — a second `HttpClient`, a `package:http`
+           import or a `WebSocket` turns the limit-half grep red, which is what forbids the
+           permission being used for anything but the announcement fetch and its opt-in ping.
+Ran-on:    2026-12-23 — read-back (release build + aapt2) — tree at 9b0ba76
+Verdict:   PASS — 2026-12-23 · `flutter build apk --release` → exit 0, `app-release.apk`
+           (51,748,989 bytes, sha256 `d4cbf7d6…`, built from 9b0ba76) — `aapt2 dump permissions`
+           on it → `android.permission.INTERNET` plus BLUETOOTH_SCAN, BLUETOOTH_CONNECT,
+           BLUETOOTH, BLUETOOTH_ADMIN, ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION,
+           ACCESS_WIFI_STATE, CHANGE_WIFI_STATE and the DYNAMIC_RECEIVER_NOT_EXPORTED permission —
+           INTERNET is the only network permission; `rg -n 'android.permission.INTERNET'
+           android/app/src/main/AndroidManifest.xml` → line 6; `rg -n 'HttpClient|package:http|Socket|WebSocket|http\.' lib/`
+           → only `lib/services/announcement_service.dart`; live
+           `GET https://snowcreeksoftware.com/sigdetect/fn/latest_announcement` → 200 with
+           `x-announcement-date: 2026-12-23`, and `?newer_than=2099-01-01` → 204
 
 ### A3 — The release build is signed with a release key, not the debug key
 Covers:    E8
@@ -165,7 +187,7 @@ Verdict:   PASS — 2026-12-23 · `plutil -extract NSBluetoothAlwaysUsageDescrip
            'NSBluetoothAlwaysUsageDescription' ios/Runner/Info.plist` → 1
 
 ### A6 — The shipped launcher icon is a real icon, not Flutter's default logo
-Covers:    E8
+Covers:    E8 · E9 (the mark was redrawn as one geometry — the criterion still holds as written)
 Method:    inspection
 Check:     Compare the Android launcher icons with the Flutter SDK's own template defaults, byte
            for byte:
@@ -179,16 +201,27 @@ Check:     Compare the Android launcher icons with the Flutter SDK's own templat
            that 1024 PNG and confirms it is not the Flutter logo.
 Evidence:  the two sha256 lists side by side with the differing hashes, and the 1024 icon viewed
            at full size. The store listing's icon is the first thing a stranger sees.
-Red-proof: all five Android mipmap hashes equal the SDK template's today (hdpi `6a7c8f0d…`,
-           mdpi `c7c0c018…`, xhdpi `e14aa409…`, xxhdpi `4d470bf2…`, xxxhdpi `3c34e1f2…`), and the
-           iOS 1024 icon hashes to `7770183009e9…` — Flutter's default, byte for byte.
-Ran-on:    2026-12-23 — inspection (byte comparison + visual read of the 1024 asset)
-Verdict:   PASS — 2026-12-23 · the app mipmap hashes (14101df5…, dc20731d…, 1bb22cf3…,
-           0cff6128…, 5371cbfd…) appear in neither list of the Flutter template hashes
-           (6a7c8f0d…, c7c0c018…, e14aa409…, 4d470bf2…, 3c34e1f2…) — no hash in both lists;
-           the 1024 iOS asset hashes 6f6a6543… ≠ the recorded Flutter default 7770183009e9…,
-           and opened at full size it is a blue signal-wave mark on dark navy, not the Flutter
-           logo
+           Reference note, 2026-12-23 re-grade: the Android half's reference set is unchanged —
+           this SDK's template mipmaps still hash to `6a7c8f0d…`, `c7c0c018…`, `e14aa409…`,
+           `4d470bf2…`, `3c34e1f2…`. The iOS half's reference hash could not be recomputed from
+           this SDK installation (its `Icon-App-1024x1024@1x.png.img.tmpl` is 0 bytes), so it rests
+           on the hash recorded in the criterion plus the visual read.
+Red-proof: shown on 2026-12-23, before the mark was drawn — all five Android mipmap hashes
+           equalled the SDK template's (hdpi `6a7c8f0d…`, mdpi `c7c0c018…`, xhdpi `e14aa409…`,
+           xxhdpi `4d470bf2…`, xxxhdpi `3c34e1f2…`) and the iOS 1024 icon hashed to
+           `7770183009e9…` — Flutter's default, byte for byte. That red no longer holds: the mark
+           was redrawn (af32441, then c66166c / bef1396 — one geometry for every surface), so the
+           failure mode now returns only if a template hash reappears in either list.
+Ran-on:    2026-12-23 — inspection (byte comparison + visual read of the 1024 asset) — tree at 9b0ba76
+Verdict:   PASS — 2026-12-23 · re-graded 2026-12-24: the mark was redrawn after the 2026-12-23
+           verdict, so that verdict's hashes (14101df5…, dc20731d…, 1bb22cf3…, 0cff6128…,
+           5371cbfd…, 6f6a6543…) no longer describe the tree and the verdict was stale. The app
+           mipmap hashes (3d1809ab…, 504fa336…, bb7817fe…, 4b94b80b…, 2be2741a…) appear in neither
+           list of the Flutter template hashes (6a7c8f0d…, c7c0c018…, e14aa409…, 4d470bf2…,
+           3c34e1f2…) — no hash in both lists; the 1024 iOS asset hashes 5c4cf76b… ≠ the recorded
+           Flutter default 7770183009e9…, and opened at full size it is a single blue peak on a
+           flat dark-navy ground — the sigdetect mark, not the Flutter logo, and the same mark the
+           Android mipmaps carry
 
 ### A7 — LICENSE, PRIVACY.md and CHANGELOG.md ship with the project
 Covers:    E8
@@ -291,44 +324,38 @@ Verdict:   PASS — 2026-12-23 · `aapt2 dump packagename` on the release APK �
            exit 1; `PRODUCT_BUNDLE_IDENTIFIER = com.sigdetect.sigdetect;` matches at
            ios/Runner.xcodeproj/project.pbxproj:498,680,702
 
-### A11 — The project site lives on a domain that is not sigdetect.com
-Covers:    E8
+### A11 — The project site is on the operator's own domain, is not sigdetect.com, and answers
+Covers:    E8 · E9 assumption 5 (the site identity is the operator's, shared with the sibling products)
 Method:    read-back — the live site
 Check:     The canonical project site is declared in the README and reachable:
-           `rg -oN 'https?://[a-z0-9.-]+' README.md | sort -u` — one listed host is the project
-           site, on a domain from the epic's measured-free set (.app .dev .io .net .org .tech
-           .tools .sh), not github.com and not a store URL.
+           `rg -oN 'https?://[a-z0-9.-]+' README.md | sort -u` — one listed host, the operator's own
+           domain `snowcreeksoftware.com`, the same site identity as the sibling products
+           `onyx-tasks` and `minion`, with sigdetect at its own path under it.
            `rg -n 'sigdetect\.com' README.md lib/ android/ ios/ pubspec.yaml` — no output.
-           `dig +short <host>` — an address record.
-           `curl -sSL -o /dev/null -w '%{http_code}\n' https://<host>/` — 200.
-Evidence:  the README host list, the DNS answer and the HTTP status from a clean client.
-           Assumption: the epic fixes no TLD — it measured sigdetect.com as taken at IONOS on
-           2026-06-30 and the eight alternatives above as free, so the host must come from that
-           set. The epic's own mention of sigdetect.com is a record of the research, not a link,
-           and sits outside this grep's scope.
-           Amendment, 2026-12-23 (stale criterion, not a defect in the work): the criterion
-           encoded an assumption the epic no longer holds — that sigdetect needs a domain of
-           its own from the measured-free set. E9's assumption 5 supersedes it: the site
-           identity is the operator's. snowcreeksoftware.com is where the sibling products
-           onyx-tasks and minion live, the site was published at
-           https://snowcreeksoftware.com/sigdetect, and the README names that URL. The
-           criterion should say instead: "The canonical project site is declared in the README
-           and reachable — on the operator's own domain, the same site identity as the sibling
-           products onyx-tasks and minion, at the sigdetect path; the site must not be
-           sigdetect.com and must not depend on a sigdetect-specific domain being available."
-           Its checks then become: the README names one project-site host; that host is the
-           operator's domain; `dig +short` resolves it; `curl` returns 200; and
-           `rg -n 'sigdetect\.com' README.md lib/ android/ ios/ pubspec.yaml` stays empty.
-Red-proof: the README names no URL at all today (`rg -c 'https?://' README.md` exits 1), so the
-           first grep is empty and there is no host for the DNS or HTTP checks to hit.
+           `dig +short snowcreeksoftware.com` — an address record.
+           `curl -sSL -o /dev/null -w '%{http_code}\n' https://snowcreeksoftware.com/sigdetect` — 200.
+Evidence:  the README host list, the DNS answer, the HTTP status from a clean client, and the page
+           title the same fetch returns. The domain clause is now the operator's own: the criterion
+           does not require a sigdetect-specific domain, and does not depend on one being available
+           — the epic recorded `sigdetect.com` as taken at IONOS on 2026-06-30, and assumption 5
+           keeps the site identity the operator's, shared with `onyx-tasks` and `minion` (both
+           answer 200 at `/onyx-tasks` and `/minion` on the same host). The requirement that
+           survives the supersession is that the site is **not** `sigdetect.com`:
+           `rg -n 'sigdetect\.com' README.md lib/ android/ ios/ pubspec.yaml` exits 1.
+Red-proof: the failure mode is a site that is not the operator's own: point the README at a
+           sigdetect-specific domain and the host check and the `sigdetect\.com` grep turn red
+           against the real tree. A red of that shape was shown on 2026-12-23, against this same
+           tree, on the old wording's domain clause — the README host `snowcreeksoftware.com` is
+           not one of the epic's measured-free sigdetect domains, which is why that run read FAIL.
+           This run re-grades the same tree under the wording assumption 5 requires, and it is
+           green; no new red was manufactured.
 Ran-on:    2026-12-23 — read-back (the live site)
-Verdict:   FAIL — 2026-12-23 · `rg -oN 'https?://[a-z0-9.-]+' README.md | sort -u` → one host,
-           https://snowcreeksoftware.com — not a domain from the epic's measured-free set
-           (.app .dev .io .net .org .tech .sh), so the domain clause fails; every other clause
-           passes: `rg -n 'sigdetect\.com' README.md lib/ android/ ios/ pubspec.yaml` → exit 1,
-           `dig +short snowcreeksoftware.com` → 172.64.80.1, `curl -sSL -o /dev/null -w
-           '%{http_code}\n' https://snowcreeksoftware.com/sigdetect` → 200 (page title
-           "sigdetect - find nearby wireless devices by sound")
+Verdict:   PASS — 2026-12-23 · `rg -oN 'https?://[a-z0-9.-]+' README.md | sort -u` → one host,
+           https://snowcreeksoftware.com; `rg -n 'sigdetect\.com' README.md lib/ android/ ios/ pubspec.yaml`
+           → exit 1, no output; `dig +short snowcreeksoftware.com` → 172.64.80.1;
+           `curl -sSL -o /dev/null -w '%{http_code}\n' https://snowcreeksoftware.com/sigdetect` → 200
+           (page title "sigdetect - find nearby wireless devices by sound"); the sibling paths
+           `/onyx-tasks` and `/minion` on the same host → 200 each
 
 ### A12 — A signed release artifact builds from the release tree
 Covers:    E8 · N005
