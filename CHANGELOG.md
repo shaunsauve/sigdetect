@@ -30,9 +30,10 @@ First public release of sigdetect — version 1.0.0, build 120.
 
 ### Changed
 
-- The app is now **fully local**: no account, no server, no telemetry, no
-  analytics. It works entirely offline and makes no network requests of any
-  kind — see [PRIVACY.md](PRIVACY.md).
+- The app is now **local-first**: no account, no server, no telemetry, no
+  third-party analytics. Scanning works entirely offline; the app makes one
+  launch-time check for announcements, plus an optional anonymous install token
+  — see [PRIVACY.md](PRIVACY.md).
 
 ### Removed
 

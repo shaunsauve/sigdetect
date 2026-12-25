@@ -39,15 +39,21 @@ Requires:
 
 ## Privacy
 
-sigdetect is fully local. It does not collect, transmit, store or share any
-personal data: there is no account, no server, and the app makes no network
-requests. Scanning happens entirely on the device. See
-[PRIVACY.md](PRIVACY.md) for the full policy.
+sigdetect is local-first. Scanning happens entirely on the device: your search
+terms, the devices you scan and their signal strengths never leave it. There is
+no account and no server.
+
+The app makes one narrow request at launch — a check for announcements from the
+project's own site — and, only if you leave analytics on, an anonymous install
+token (app version, platform, launch count, language, and rough counts of what you
+have saved). The consent prompt on first launch says so and the choice is yours.
+See [PRIVACY.md](PRIVACY.md) for the full policy.
 
 ## Notes
 
-- The app is fully local and works offline: no telemetry, no analytics, no
-  third-party tracking of any kind.
+- Scanning is local and works offline. The only network use is the launch-time
+  announcement check, plus an anonymous install token if you leave analytics on.
+  No third-party tracking of any kind.
 - Bluetooth, Wi-Fi and location permissions are requested only because Android
   requires them before an app can enumerate nearby radio devices.
 - `CHANGELOG.md` records what changed in each release; `LICENSE` is the MIT

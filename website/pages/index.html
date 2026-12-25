@@ -87,10 +87,11 @@
     <section class="privacy">
       <div class="wrap">
         <h2>It collects nothing</h2>
-        <p>sigdetect has no account, no server and no analytics. Every scan happens on your device, and nothing about what you scan leaves it.</p>
+        <p>sigdetect has no account, no server and no third-party analytics. Every scan happens on your device, and nothing about what you scan leaves it.</p>
         <ul>
-          <li>No network permission in the shipped build: the app cannot open a socket at all.</li>
-          <li>No location, WiFi or device identifiers are transmitted, because nothing is transmitted.</li>
+          <li>One narrow request at launch: a check for announcements from this site. It carries no personal data.</li>
+          <li>One optional anonymous ping, and you choose: app version, platform, launch count, language, and rough counts of what you have saved. A random ID, not derived from your phone.</li>
+          <li>No location, WiFi or device identifiers are transmitted. No search terms, no device names, no signal strengths.</li>
           <li>Your recent searches are stored on your device only, and you can clear them from the app.</li>
         </ul>
         <p><a href="privacy.html">Read the full privacy policy</a> &middot; <a href="https://github.com/shaunsauve/sigdetect/blob/main/LICENSE">MIT licence</a></p>

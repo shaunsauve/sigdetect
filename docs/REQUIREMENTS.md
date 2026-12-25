@@ -36,7 +36,7 @@
 * **F020:** System shall persist the last query locally and prefill it on next launch.
 * **F021:** System shall keep a short local search history and allow quick re-selection from configuration UI.
 * **F022:** System shall support an informational announcement payload (`html`, `show_dialog`) fetched from a remote endpoint, with local cache fallback.
-* **F023:** System shall show startup announcement dialog at most once per announcement content hash.
+* **F023:** System shall show the startup announcement dialog at most once per announcement **date**, where the date is the server's `X-Announcement-Date` recorded verbatim. *Why not the content hash:* ADR-001 makes `newer_than` a date, so a same-day republication is invisible to an install that already saw that date; keying on content instead would let the user see a second dialog for the same date. The consequence is stated, not hidden: an announcement revised on a date the user has already seen is not shown again to that user.
 * **F024:** System shall allow sharing app promo text via platform share sheet.
 
 ### E6: White-Label / Brand System
@@ -50,7 +50,7 @@
 ### E7: Freeloadr Deployment
 * **F031:** About page content shall be fetched from a freeloadr static page at `{siteUrl}/p/{aboutSlug}/`, rendered in-app via `flutter_html`, with local cache fallback in SharedPreferences. [Epic: E7, E6]
 * **F032:** Help page content shall be fetched from a freeloadr static page at `{siteUrl}/p/{helpSlug}/`, rendered in-app via `flutter_html`, with local cache fallback in SharedPreferences. [Epic: E7, E6]
-* **F033:** Announcement endpoint shall be a freeloadr function at `{siteUrl}/fn/announcement`, accepting device telemetry (install ID, app version, platform, device model) and returning `{html, show_dialog}`. [Epic: E7, E5]
+* **F033:** Announcement endpoint shall be a freeloadr function at `{siteUrl}/fn/latest_announcement`, accepting an **opt-in** install token (install ID, app version, platform, build, opt-in, and — only when opted in — OS major, locale, launch count, days since install, and two generic counters) in the `X-Install-Token` header, and returning `{html, show_dialog}` plus `X-Announcement-Date`. It shall not accept or carry the device model, the user's search queries, GPS coordinates, WiFi SSID/BSSID, or any other identifier of the user or their phone. [Epic: E7, E5, E9]
 * **F034:** Brand config shall define `siteUrl`, `aboutSlug`, and `helpSlug` pointing to the brand's freeloadr site. All content URLs derive from `siteUrl`. [Epic: E7, E6]
 * **F035:** A `ContentService` shall fetch and cache freeloadr page HTML in SharedPreferences, serving cached content when offline, with compile-time brand defaults as final fallback. [Epic: E7]
 * **F036:** Each white-label brand shall map to a separate freeloadr site (site_id = directory name under `freeloadr/`), with brand-specific pages, functions, and PB schemas source-controlled in `freeloadr/{site}/`. [Epic: E7, E6]

@@ -25,11 +25,11 @@
       <div class="wrap">
         <h2>What this means, concretely</h2>
         <ul>
-          <li><b>No network permission.</b> The shipped build does not declare <code>android.permission.INTERNET</code>. An app without that permission cannot open a network connection at all &mdash; so even a mistake in the code could not send your data anywhere.</li>
+          <li><b>One narrow request, and one optional anonymous ping.</b> At launch the app checks the project&rsquo;s own site for announcements. That request carries no personal data. If you leave analytics on, an anonymous install token rides along &mdash; app version, platform, launch count, language, and rough counts of what you have saved. A random ID minted on first launch, not derived from your phone.</li>
           <li><b>No account, no sign-in, no server.</b> There is nothing to log into and nothing to log in to.</li>
-          <li><b>No location, WiFi or device identifiers are transmitted.</b> Not because they are hidden &mdash; because nothing is transmitted. The app reads nearby device names and signal strengths to show them to you, and stops there.</li>
+          <li><b>No location, WiFi or device identifiers are transmitted.</b> The app reads nearby device names and signal strengths to show them to you, and stops there &mdash; none of it is ever sent. Your search terms stay on the device.</li>
           <li><b>Your recent searches stay on your device.</b> They are stored locally so you can pick one again, and you can clear them from the app.</li>
-          <li><b>No third-party SDKs.</b> Nothing in the app is an analytics or advertising library, because there is nothing to report to.</li>
+          <li><b>No third-party SDKs.</b> Nothing in the app is an analytics or advertising library. The consent prompt on first launch states what is sent and lets you decline; you can change your mind in the app&rsquo;s settings at any time.</li>
         </ul>
 
         <h2>What the app does need permissions for</h2>

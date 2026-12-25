@@ -23,16 +23,30 @@ personal data.** Everything the app does happens on your device.
 - **No network names and no search terms.** The Wi-Fi network names (SSID and
   BSSID), Bluetooth device names and the search strings you type are compared
   against the radio results **on the device**, and they are never sent off it.
-- **No usage analytics.** There are no crash reports, no telemetry, no funnel
-  tracking and no third-party analytics SDKs.
+- **No usage analytics beyond an opt-in install count.** There are no crash
+  reports, no funnel tracking and no third-party analytics SDKs. The one
+  optional ping is an anonymous install token you can turn off.
 
-## No account, no server, no network requests
+## No account, no server, and one narrow network request
 
 sigdetect has no account, no sign-in, no email address and no server component.
-The app makes **no network requests** of any kind: it has no internet access at
-all, and the shipped Android build does not carry the `INTERNET` permission, so
-it cannot open a socket even by accident. There is nothing to opt out of,
-because nothing is ever sent.
+
+The app makes **one kind** of network request: a check for announcements, sent to the
+project's own site (`snowcreeksoftware.com`). It happens at launch and carries no
+personal data. The shipped Android build does carry the `INTERNET` permission,
+because that request needs it — so what follows is exactly what that request sends.
+
+Alongside the announcement check, and **only if you leave analytics turned on**, the
+app sends an anonymous install token: the app version, the platform, how many times
+you have launched it, your language, the OS version, and rough counts of what you
+have saved and how many devices you have matched. It is a random ID minted on first
+launch, not derived from your phone.
+
+**What never leaves your device:** your search terms, the names of the devices you
+scan, their signal strengths, your location, and anything that identifies you or
+your phone. Turn analytics off in the app's settings and only the app version and
+that random install ID are sent, so the developer can count installs. The consent
+prompt on first launch states this, and the choice is yours either way.
 
 ## Everything happens on your device
 
@@ -42,7 +56,7 @@ to you — and to nobody else. The audio feedback, the discovery and loss tones,
 the signal strength readouts and the match list are all computed on the device
 from that data, in real time, with no round trip to any server.
 
-The app works fully offline, with the radio on or with no connectivity at all.
+Scanning works fully offline, with the radio on or with no connectivity at all.
 
 ## What is stored on the device
 
