@@ -421,7 +421,18 @@ Red-proof: a release build succeeds today but is signed with the debug key, so t
            exists while A3 fails; once A3 is enforced the same command fails outright without a
            keystore, and every downstream artifact check has nothing to read.
 Ran-on:    2026-12-23 — read-back (build + artifacts on disk)
-Verdict:   UNPROVEN — 2026-12-23 · `flutter build apk --release` → exit 1 at
-           `:app:packageRelease`, "SigningConfig \"release\" is missing required property
-           \"storeFile\""; `flutter build appbundle --release` → exit 1 at bundleRelease; no
-           artifact is produced in this worktree, so nothing here can be read back
+Verdict:   PASS — 2026-12-24 · re-run in the primary checkout, which holds the gitignored
+           upload keystore and `android/key.properties` — the blocker the 2026-12-23 run recorded.
+           `flutter build apk --release` → exit 0, artifact at
+           `build/app/outputs/flutter-apk/app-release.apk` (51,729,489 bytes);
+           `flutter build appbundle --release` → exit 0, artifact at
+           `build/app/outputs/bundle/release/app-release.aab` (43,125,075 bytes); the Gradle-native
+           copy at `build/app/outputs/apk/release/sigdetect-v1.0.0b120-rel.apk` (51,729,489 bytes).
+           All three are byte-identical — `sha256` `9f305d4da98f620472b07cd8d7588efce0924890345bda81e7ec60ae6b5cc91a` —
+           as is the copy published to the GitHub release, so the artifact a user downloads is the
+           one this tree built. `apksigner verify --print-certs` on the APK → "Verifies", "Verified
+           using v2 scheme (APK Signature Scheme v2): true", and
+           "Signer #1 certificate DN: CN=sigdetect, OU=Release, O=sigdetect, L=NA, ST=NA, C=NA" —
+           the release key, not the debug one (A3 reads this back). The AAB is the Play upload
+           artifact; `unzip -l` on the APK lists `AndroidManifest.xml` and `classes.dex` inside the
+           archive.
