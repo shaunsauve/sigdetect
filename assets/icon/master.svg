@@ -1,10 +1,2 @@
-<!-- sigdetect master — square, full bleed, the mark on the app's dark ground.
-     No squircle, no shadow, no gloss, no baked mask: the OS draws those.
-     One metaphor: ONE BEAT ON A FLAT BASELINE — the audio pulse you hunt by.
-     Mark geometry (identical in logo.svg, foreground.svg and monochrome.svg):
-       d="M 92 328 L 200 328 L 256 184 L 312 328 L 420 328"  stroke-width 56
-     Ink bounds: x 64..448, y 156..356 — centred on (256,256) in this 512 grid. -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <rect width="512" height="512" fill="#0B1220"/>
-  <path d="M 92 328 L 200 328 L 256 184 L 312 328 L 420 328" fill="none" stroke="#4FC3F7" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
+<!-- Square full-bleed master — the ground and the mark. No mask, no shadow: the OS draws those. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><rect width="512" height="512" fill="#0B1220"/><path d="M 92 328 L 200 328 L 256 184 L 312 328 L 420 328" fill="none" stroke="#4FC3F7" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/></svg>

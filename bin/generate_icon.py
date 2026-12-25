@@ -1,0 +1,289 @@
+#!/usr/bin/env python3
+"""Generate every sigdetect icon artefact from one geometry.
+
+The mark: a single pulse on a flat baseline — the beat that quickens as you close in
+on a device. One metaphor, one weight, one viewpoint, no letters.
+
+This file is the only place the geometry is written down. Every layer, every platform
+export and every contact-sheet view is derived from it here, so no two artefacts can
+drift into two interpretations of the same mark.
+
+Run:  python3 bin/generate_icon.py
+"""
+from __future__ import annotations
+
+import math
+import os
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ICON = os.path.join(ROOT, "assets", "icon")
+SHEET = os.path.join(ICON, "sheet")
+ANDROID_RES = os.path.join(ROOT, "android", "app", "src", "main", "res")
+IOS_ICONSET = os.path.join(ROOT, "ios", "Runner", "Assets.xcassets", "AppIcon.appiconset")
+SITE_ASSETS = os.path.join(ROOT, "website", "pages", "assets")
+
+# ---------------------------------------------------------------- the mark ----
+# Master grid: 512 x 512 square, construction grid 4 units. Every coordinate is a
+# whole pixel and a multiple of 4; the stroke is one weight in every artefact.
+#
+# ONE BEAT ON A FLAT BASELINE — a single symmetric peak. The mark that was here
+# first carried three events (flat, up-spike, down-spike below the line, flat);
+# at 16 px those merged into a scribble. One event survives the smallest size
+# this ships at, and one event is still a beat — the pulse you hunt by.
+MASTER = 512
+POINTS = [(92, 328), (200, 328), (256, 184), (312, 328), (420, 328)]
+STROKE = 56
+
+GROUND = "#0B1220"   # the app's dark ground (site --bg)
+INK = "#4FC3F7"      # the app's accent (site --accent)
+MONO = "#000000"     # the themed-icon layer is tinted by the OS
+
+# Android adaptive icon: 108 dp canvas, 72 dp masked viewport, 66 dp safe circle.
+ADAPTIVE = 108
+SAFE_DIAG = 33.0     # radius of the 66 dp circle that OEM masks cut to
+
+
+# ------------------------------------------------------------- geometry ------
+def drawn_bbox(points, stroke):
+    half = stroke / 2.0
+    xs = [x for x, _ in points]
+    ys = [y for _, y in points]
+    return (min(xs) - half, min(ys) - half, max(xs) + half, max(ys) + half)
+
+
+def fit_adaptive():
+    """Scale the master geometry into the 108 dp adaptive canvas, inside the 66 dp
+    safe circle, with whole-pixel coordinates. Returns (points, stroke_width)."""
+    x0, y0, x1, y1 = drawn_bbox(POINTS, STROKE)
+    hw, hh = (x1 - x0) / 2.0, (y1 - y0) / 2.0
+    scale = SAFE_DIAG / math.hypot(hw, hh)
+    for _ in range(24):
+        pts = [(round(ADAPTIVE / 2 + (x - MASTER / 2) * scale),
+                round(ADAPTIVE / 2 + (y - MASTER / 2) * scale)) for x, y in POINTS]
+        sw = max(2, round(STROKE * scale))
+        bx0, by0, bx1, by1 = drawn_bbox(pts, sw)
+        if math.hypot((bx1 - bx0) / 2.0, (by1 - by0) / 2.0) <= SAFE_DIAG:
+            return pts, sw
+        scale *= 0.99
+    raise RuntimeError("no adaptive fit found")
+
+
+ADAPTIVE_POINTS, ADAPTIVE_STROKE = fit_adaptive()
+
+
+# ------------------------------------------------------------------ svg -------
+def path_data(points):
+    return "M " + " L ".join(f"{x} {y}" for x, y in points)
+
+
+def svg_doc(width, height, body, comment=""):
+    head = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}">'
+    if comment:
+        head = f"<!-- {comment} -->\n" + head
+    return head + body + "</svg>\n"
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as handle:
+        handle.write(text)
+    print("wrote", os.path.relpath(path, ROOT))
+
+
+def stroke_body(points, stroke, color, caps="round"):
+    return (f'<path d="{path_data(points)}" fill="none" stroke="{color}" stroke-width="{stroke}" '
+            f'stroke-linecap="{caps}" stroke-linejoin="round"/>')
+
+
+def render(svg_text, out_png, size):
+    """Rasterise an SVG string to a PNG of the given pixel size."""
+    os.makedirs(os.path.dirname(out_png), exist_ok=True)
+    tmp = os.path.join(SHEET, ".tmp.svg")
+    with open(tmp, "w") as handle:
+        handle.write(svg_text)
+    subprocess.run(["rsvg-convert", "-w", str(size), "-h", str(size), tmp, "-o", out_png],
+                   check=True)
+    os.remove(tmp)
+    print("wrote", os.path.relpath(out_png, ROOT), f"({size}px)")
+
+
+def superellipse_path(size, exponent=5.0, steps=96):
+    """An iOS-style squircle: |x/a|^n + |y/b|^n = 1, sampled into a path."""
+    a = b = size / 2.0
+    points = []
+    for i in range(steps * 4):
+        t = 2 * math.pi * i / (steps * 4)
+        ct, st = math.cos(t), math.sin(t)
+        x = a * math.copysign(abs(ct) ** (2 / exponent), ct)
+        y = b * math.copysign(abs(st) ** (2 / exponent), st)
+        points.append((round(x, 2), round(y, 2)))
+    d = f"M {points[0][0]} {points[0][1]}" + "".join(f" L {x} {y}" for x, y in points[1:])
+    return d + " Z"
+
+
+def masked_tile_svg(size, mask):
+    """The square master, clipped by 'circle' or 'squircle'."""
+    body = (f'<defs><clipPath id="m" clipPathUnits="userSpaceOnUse">'
+            f'<path d="{mask}"/></clipPath></defs>'
+            f'<g clip-path="url(#m)">'
+            f'<rect width="{MASTER}" height="{MASTER}" fill="{GROUND}"/>'
+            f'{stroke_body(POINTS, STROKE, INK)}'
+            f'</g>')
+    return svg_doc(size, size, body)
+
+
+# --------------------------------------------------------------- artefacts ---
+def build_layers():
+    """The vector layers: mark, Android foreground/background/monochrome, master."""
+    write(os.path.join(ICON, "mark.svg"),
+          svg_doc(MASTER, MASTER, stroke_body(POINTS, STROKE, INK),
+                  "sigdetect mark — the pulse on a flat baseline. The symbol alone; "
+                  "the ground is a separate layer so the same geometry serves every role."))
+    write(os.path.join(ICON, "background.svg"),
+          svg_doc(ADAPTIVE, ADAPTIVE, f'<rect width="{ADAPTIVE}" height="{ADAPTIVE}" fill="{GROUND}"/>',
+                  "Android adaptive background layer — the app's dark ground."))
+    write(os.path.join(ICON, "foreground.svg"),
+          svg_doc(ADAPTIVE, ADAPTIVE, stroke_body(ADAPTIVE_POINTS, ADAPTIVE_STROKE, INK),
+                  "Android adaptive foreground layer — the same mark, inside the 66 dp safe circle."))
+    write(os.path.join(ICON, "monochrome.svg"),
+          svg_doc(ADAPTIVE, ADAPTIVE, stroke_body(ADAPTIVE_POINTS, ADAPTIVE_STROKE, MONO),
+                  "Android monochrome layer — the foreground's silhouette, one ink, tinted by the OS."))
+    write(os.path.join(ICON, "master.svg"),
+          svg_doc(MASTER, MASTER,
+                  f'<rect width="{MASTER}" height="{MASTER}" fill="{GROUND}"/>'
+                  + stroke_body(POINTS, STROKE, INK),
+                  "Square full-bleed master — the ground and the mark. No mask, no shadow: the OS draws those."))
+
+
+def build_rasters():
+    """The Play listing icon, the platform slots, and the site assets."""
+    master = svg_doc(MASTER, MASTER,
+                     f'<rect width="{MASTER}" height="{MASTER}" fill="{GROUND}"/>'
+                     + stroke_body(POINTS, STROKE, INK))
+    render(master, os.path.join(ICON, "play-store-512.png"), 512)
+
+    for folder, size in (("mdpi", 48), ("hdpi", 72), ("xhdpi", 96),
+                          ("xxhdpi", 144), ("xxxhdpi", 192)):
+        render(master, os.path.join(ANDROID_RES, f"mipmap-{folder}", "ic_launcher.png"), size)
+
+    ios_slots = {
+        "Icon-App-20x20@1x.png": 20, "Icon-App-20x20@2x.png": 40, "Icon-App-20x20@3x.png": 60,
+        "Icon-App-29x29@1x.png": 29, "Icon-App-29x29@2x.png": 58, "Icon-App-29x29@3x.png": 87,
+        "Icon-App-40x40@1x.png": 40, "Icon-App-40x40@2x.png": 80, "Icon-App-40x40@3x.png": 120,
+        "Icon-App-60x60@2x.png": 120, "Icon-App-60x60@3x.png": 180,
+        "Icon-App-76x76@1x.png": 76, "Icon-App-76x76@2x.png": 152,
+        "Icon-App-83.5x83.5@2x.png": 167, "Icon-App-1024x1024@1x.png": 1024,
+    }
+    for name, size in ios_slots.items():
+        render(master, os.path.join(IOS_ICONSET, name), size)
+
+    # The site: the mark alone is the logo; the tile is the favicon.
+    x0, y0, x1, y1 = drawn_bbox(POINTS, STROKE)
+    pad = 8
+    view = f"{x0 - pad} {y0 - pad} {x1 - x0 + 2 * pad} {y1 - y0 + 2 * pad}"
+    logo = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{view}" width="512" '
+            f'height="{round((y1 - y0 + 2 * pad) / (x1 - x0 + 2 * pad) * 512)}">'
+            f'{stroke_body(POINTS, STROKE, INK)}</svg>\n')
+    write(os.path.join(SITE_ASSETS, "sigdetect_icon.svg"), logo)
+    write(os.path.join(SITE_ASSETS, "sigdetect_favicon.svg"), master)
+
+
+def build_android_adaptive():
+    """The adaptive icon: the layers as vector drawables, so themed icons exist."""
+    def vector(path_data_text, stroke_color=None, fill_color=None, stroke_width=None):
+        attrs = [f'android:pathData="{path_data_text}"']
+        if stroke_color:
+            attrs.append(f'android:strokeColor="{stroke_color}"')
+            attrs.append(f'android:strokeWidth="{stroke_width}"')
+            attrs.append('android:strokeLineCap="round"')
+            attrs.append('android:strokeLineJoin="round"')
+        else:
+            attrs.append(f'android:fillColor="{fill_color}"')
+        return ('<?xml version="1.0" encoding="utf-8"?>\n'
+                '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
+                f'    android:width="{ADAPTIVE}dp"\n    android:height="{ADAPTIVE}dp"\n'
+                f'    android:viewportWidth="{ADAPTIVE}"\n    android:viewportHeight="{ADAPTIVE}">\n'
+                '    <path\n        ' + "\n        ".join(attrs) + ' />\n</vector>\n')
+
+    d = path_data(ADAPTIVE_POINTS)
+    write(os.path.join(ANDROID_RES, "drawable", "ic_launcher_background.xml"),
+          vector("M0,0h108v108h-108z", fill_color=GROUND))
+    write(os.path.join(ANDROID_RES, "drawable", "ic_launcher_foreground.xml"),
+          vector(d, stroke_color=INK, stroke_width=ADAPTIVE_STROKE))
+    write(os.path.join(ANDROID_RES, "drawable", "ic_launcher_monochrome.xml"),
+          vector(d, stroke_color=MONO, stroke_width=ADAPTIVE_STROKE))
+
+    adaptive = ('<?xml version="1.0" encoding="utf-8"?>\n'
+                '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+                '    <background android:drawable="@drawable/ic_launcher_background"/>\n'
+                '    <foreground android:drawable="@drawable/ic_launcher_foreground"/>\n'
+                '    <monochrome android:drawable="@drawable/ic_launcher_monochrome"/>\n'
+                '</adaptive-icon>\n')
+    write(os.path.join(ANDROID_RES, "mipmap-anydpi-v26", "ic_launcher.xml"), adaptive)
+
+
+def build_sheet():
+    """The contact sheet the leaf names: 16 px one colour, 48 dp on a light and a
+    dark ground, the art under a circle and a squircle mask, the monochrome alone."""
+    mark_512 = stroke_body(POINTS, STROKE, INK)
+
+    # 16 px, one ink, the mark alone (the favicon's smallest view).
+    render(svg_doc(16, 16, stroke_body(POINTS, STROKE, MONO)),
+           os.path.join(SHEET, "sheet_16mono.png"), 16)
+
+    # 48 dp tile on a light ground and on a dark ground.
+    for name, page in (("sheet_48light.png", "#F4F6FA"), ("sheet_48dark.png", "#0E1117")):
+        body = (f'<rect width="96" height="96" fill="{page}"/>'
+                f'<g transform="translate(24,24)">'
+                f'<rect width="48" height="48" fill="{GROUND}"/>'
+                f'<g transform="scale(0.09375)">{stroke_body(POINTS, STROKE, INK)}</g>'
+                f'</g>')
+        render(svg_doc(96, 96, body), os.path.join(SHEET, name), 96)
+
+    # The same art under a circle mask and under a squircle mask.
+    circle = f"M 256 0 A 256 256 0 1 0 256 512 A 256 256 0 1 0 256 512 Z"
+    render(masked_tile_svg(48, circle), os.path.join(SHEET, "sheet_circle.png"), 48)
+    render(masked_tile_svg(48, superellipse_path(512)), os.path.join(SHEET, "sheet_squircle.png"), 48)
+
+    # The monochrome layer alone.
+    render(svg_doc(48, 48, f'<rect width="48" height="48" fill="#FFFFFF"/>'
+                            f'<g transform="scale(0.09375)">'
+                            f'{stroke_body(ADAPTIVE_POINTS, ADAPTIVE_STROKE, MONO)}</g>'),
+           os.path.join(SHEET, "sheet_mono.png"), 48)
+
+    # The adaptive icon under a circle mask (Android's worst-case OEM mask).
+    adaptive_body = (f'<defs><clipPath id="m" clipPathUnits="userSpaceOnUse">'
+                     f'<path d="{circle}"/></clipPath></defs>'
+                     f'<g clip-path="url(#m)">'
+                     f'<rect width="{ADAPTIVE}" height="{ADAPTIVE}" fill="{GROUND}"/>'
+                     f'{stroke_body(ADAPTIVE_POINTS, ADAPTIVE_STROKE, INK)}'
+                     f'</g>')
+    render(svg_doc(ADAPTIVE, ADAPTIVE, adaptive_body),
+           os.path.join(SHEET, "sheet_adaptive_circle.png"), ADAPTIVE)
+
+    # The site's logo: the mark alone on the site's own ground.
+    x0, y0, x1, y1 = drawn_bbox(POINTS, STROKE)
+    logo_body = (f'<rect width="96" height="96" fill="{GROUND}"/>'
+                 f'<g transform="translate({48 - (x0 + x1) / 2 * 96 / MASTER:.2f},'
+                 f'{48 - (y0 + y1) / 2 * 96 / MASTER:.2f}) scale(0.1875)">{mark_512}</g>')
+    render(svg_doc(96, 96, logo_body), os.path.join(SHEET, "sheet_logo.png"), 96)
+
+
+def main():
+    build_layers()
+    build_android_adaptive()
+    build_rasters()
+    build_sheet()
+    x0, y0, x1, y1 = drawn_bbox(ADAPTIVE_POINTS, ADAPTIVE_STROKE)
+    print(f"\nadaptive symbol: {x1 - x0:.0f} x {y1 - y0:.0f} dp, stroke {ADAPTIVE_STROKE} dp, "
+          f"points {ADAPTIVE_POINTS}")
+    print("master art: "
+          f"{drawn_bbox(POINTS, STROKE)[2] - drawn_bbox(POINTS, STROKE)[0]:.0f} x "
+          f"{drawn_bbox(POINTS, STROKE)[3] - drawn_bbox(POINTS, STROKE)[1]:.0f} of {MASTER}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
