@@ -53,8 +53,12 @@ Do not add a second or third event to the trace. Do not split the peak into two.
 
 The mark reads as a pulse — a beat on a line — at every size it ships at. Rendered large, the void between the rising and falling strokes reads instead as the counter of a capital letter **A**.
 
-The boundary was measured, not guessed: the reading flips somewhere between 256 px and 512 px. Below that it is a pulse; above it, an A.
+The boundary was measured, not guessed, and it is worth stating in the **mark's own drawn width** rather than the canvas, because that is the unit anyone actually specifies a size in.
 
-Every surface the mark appears on displays it at **192 px or below** — the launcher slots are 16–192 px, the site's hero logo is 84 px wide, the site's favicon is 32 px, the tile icon on the Snow Creek homepage is 36 px, and the Play and App Store listings display the icon well under 192 px even though the submitted master is 512 px and 1024 px.
+At a drawn width of 96, 120 and 144 px the mark is unmistakably a pulse. At 192 px the void between the rising and falling strokes has opened enough to suggest a letter, and at 256 px it is a capital **A**. The flip is therefore at roughly **190 px of drawn width** — which is a 256 px canvas, because the mark occupies 384 of the 512.
 
-So the A reading is a property of the submission masters and of the contact sheet in this folder, not of anything a person sees. It is recorded here so that the next person to notice it does not "fix" it: the geometry was reviewed against the shipped sizes, and the mark is correct as it stands. Should a surface ever want the mark at 256 px or larger, this is the question to reopen — and the answer would be a lower, wider peak, not a second event.
+Every surface the mark appears on displays it at **144 px of drawn width or below** — the launcher slots are 16–192 px, the site's hero logo is 84 px wide, the site's favicon is 32 px, the tile icon on the Snow Creek homepage is 36 px, and the Play and App Store listings display the icon well under 192 px even though the submitted master is 512 px and 1024 px.
+
+So the A reading is a property of the submission masters and of the contact sheet in this folder, not of anything a person sees.
+
+The Play feature graphic holds the mark at **124 px of drawn width**, which is below the threshold and was chosen for exactly this reason. It is recorded here so that the next person to notice it does not "fix" it: the geometry was reviewed against the shipped sizes, and the mark is correct as it stands. Should a surface ever want the mark wider than about 190 px, this is the question to reopen — and the answer would be a lower, wider peak, not a second event.
