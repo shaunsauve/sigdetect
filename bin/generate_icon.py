@@ -85,11 +85,11 @@ def svg_doc(width, height, body, comment=""):
     return head + body + "</svg>\n"
 
 
-def write(path, text):
+def write(path, text, note=None):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w") as handle:
         handle.write(text)
-    print("wrote", os.path.relpath(path, ROOT))
+    print("wrote", os.path.relpath(path, ROOT), f"— {note}" if note else "")
 
 
 def stroke_body(points, stroke, color, caps="round"):
@@ -276,11 +276,100 @@ def build_sheet():
     render(svg_doc(96, 96, logo_body), os.path.join(SHEET, "sheet_logo.png"), 96)
 
 
+def build_brand_panel():
+    """The brand pack: six vector surfaces and a contact sheet, all from the one
+    geometry. The panel is the reference, so every surface here is a render of
+    POINTS/STROKE — nothing in it is drawn twice."""
+    brand = os.path.join(ROOT, "docs", "brand")
+    vector = os.path.join(brand, "vector")
+    os.makedirs(vector, exist_ok=True)
+
+    x0, y0, x1, y1 = drawn_bbox(POINTS, STROKE)
+    pad = 8
+    view = f"{x0 - pad} {y0 - pad} {x1 - x0 + 2 * pad} {y1 - y0 + 2 * pad}"
+    aspect = (y1 - y0 + 2 * pad) / (x1 - x0 + 2 * pad)
+
+    def mark_svg(stroke_color, width, height):
+        return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{view}" '
+                f'width="{width}" height="{height}">'
+                f'{stroke_body(POINTS, STROKE, stroke_color)}</svg>\n')
+
+    # Transparent: the mark alone, for a page or a document that supplies its own
+    # ground. Colour on transparent, because the mark's accent is the brand.
+    write(os.path.join(vector, "sigdetect-mark-dark-transparent.svg"),
+          mark_svg(INK, 512, round(512 * aspect)),
+          "The mark alone, no ground — for a dark surface that supplies its own.")
+    write(os.path.join(vector, "sigdetect-mark-light-transparent.svg"),
+          mark_svg(INK, 512, round(512 * aspect)),
+          "The mark alone, no ground — the accent holds on a light surface too.")
+
+    # Solid: the ground baked in, for a favicon or a tile that has no ground of
+    # its own to inherit.
+    solid_dark = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {MASTER} {MASTER}" '
+                  f'width="{MASTER}" height="{MASTER}">'
+                  f'<rect width="{MASTER}" height="{MASTER}" fill="{GROUND}"/>'
+                  f'{stroke_body(POINTS, STROKE, INK)}</svg>\n')
+    write(os.path.join(vector, "sigdetect-mark-solid-dark.svg"), solid_dark,
+          "The mark on the app's dark ground — the favicon and the store tile.")
+    solid_light = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {MASTER} {MASTER}" '
+                   f'width="{MASTER}" height="{MASTER}">'
+                   f'<rect width="{MASTER}" height="{MASTER}" fill="#F4F6F8"/>'
+                   f'{stroke_body(POINTS, STROKE, "#0B1220")}</svg>\n')
+    write(os.path.join(vector, "sigdetect-mark-solid-light.svg"), solid_light,
+          "The mark on a light ground — the inverted surface.")
+
+    # Monochrome: one ink, no ground. The themed-icon layer and any one-colour
+    # reproduction are this file.
+    write(os.path.join(vector, "sigdetect-mark-mono-black.svg"),
+          mark_svg("#000000", 512, round(512 * aspect)),
+          "The silhouette in one ink, for black on a light surface.")
+    write(os.path.join(vector, "sigdetect-mark-mono-white.svg"),
+          mark_svg("#FFFFFF", 512, round(512 * aspect)),
+          "The silhouette in one ink, for white on a dark surface.")
+
+    # The contact sheet: every surface side by side, so a drift in one of them is
+    # visible rather than argued about. Every cell is drawn in the SAME tight
+    # view, so a surface is never shown larger or smaller than its neighbour.
+    def cell_body(stroke_color, bg, ground=None):
+        body = (f'<rect x="{x0 - pad}" y="{y0 - pad}" width="{x1 - x0 + 2 * pad}" '
+                f'height="{y1 - y0 + 2 * pad}" fill="{bg}"/>')
+        if ground:
+            body += (f'<rect x="{x0 - pad}" y="{y0 - pad}" width="{x1 - x0 + 2 * pad}" '
+                     f'height="{y1 - y0 + 2 * pad}" fill="{ground}"/>')
+        body += stroke_body(POINTS, STROKE, stroke_color)
+        return body
+
+    cells = [
+        ("solid dark", cell_body(INK, GROUND, GROUND)),
+        ("solid light", cell_body("#0B1220", "#F4F6F8", "#F4F6F8")),
+        ("transparent on dark", cell_body(INK, GROUND)),
+        ("transparent on light", cell_body(INK, "#F4F6F8")),
+        ("mono black", cell_body("#000000", "#F4F6F8")),
+        ("mono white", cell_body("#FFFFFF", GROUND)),
+    ]
+    cell = 180
+    width = x1 - x0 + 2 * pad
+    height = y1 - y0 + 2 * pad
+    scale = cell * 0.82 / width
+    # The drawing's origin is the tight view's corner, not zero — shift it back
+    # so the mark lands centred in its cell rather than pushed off the bottom.
+    tx = (cell - width * scale) / 2.0
+    ty = (cell - height * scale) / 2.0
+    sheet = svg_doc(cell * len(cells), cell,
+                    "".join(f'<g transform="translate({i * cell},0)">'
+                            f'<g transform="translate({tx},{ty}) scale({scale}) '
+                            f'translate({-(x0 - pad)},{-(y0 - pad)})">{body}</g></g>'
+                            for i, (_, body) in enumerate(cells)))
+    render(sheet, os.path.join(brand, "contact-sheet.png"), cell * len(cells))
+    print(f"wrote {os.path.relpath(os.path.join(brand, 'contact-sheet.png'), ROOT)}")
+
+
 def main():
     build_layers()
     build_android_adaptive()
     build_rasters()
     build_sheet()
+    build_brand_panel()
     x0, y0, x1, y1 = drawn_bbox(ADAPTIVE_POINTS, ADAPTIVE_STROKE)
     print(f"\nadaptive symbol: {x1 - x0:.0f} x {y1 - y0:.0f} dp, stroke {ADAPTIVE_STROKE} dp, "
           f"points {ADAPTIVE_POINTS}")
