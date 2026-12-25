@@ -143,7 +143,7 @@ operator's own infrastructure.
 | Brand | `docs/brand/` — `README.md`, `tokens.json` (geometry + colour + forbidden modifications), `vector/` (six SVG surfaces), `contact-sheet.png` | Same, with sigdetect's own mark |
 | Landing page | a `website/pages/` pub served on the site, linked from the site homepage and the more-apps listing | Already published at `https://snowcreeksoftware.com/sigdetect`; needs the logo, tiles and copy aligned with the final mark |
 
-**Two findings that change the plan.**
+**Three findings that change the plan.**
 
 1. **The deployed engine is 115 commits behind source and lacks the site-branding
    route** (`POST /admin/sites/{site}/identity/blobs`, added in `392e7ba`). The
@@ -157,6 +157,13 @@ operator's own infrastructure.
    Go function* in its pub and the deployed engine already serves it at
    `/onyx-tasks/fn/latest_announcement` (HTTP 200, verified). sigdetect takes the
    same route, so the announcement and analytics work lands without an engine change.
+3. **A binding workspace deploys functions from its binding root, not the legacy pub
+   tree.** The onyx-tasks checkout carries the function in *both*
+   `website/functions/` and `freeloader/<site>/pubs/<pub>/functions/`, identically —
+   and only the first is ever deployed. The older tree is a stale duplicate, and
+   copying that arrangement would have shipped a function nothing deploys. sigdetect
+   keeps one copy, at `website/functions/latest_announcement/`, which is where
+   `deployLayout` reads it from.
 
 **Assumptions recorded.**
 
@@ -166,6 +173,14 @@ operator's own infrastructure.
    counters. It must not carry the search strings: the removed E8-T1 telemetry did
    exactly that, and shipping it again under a new name would defeat the reason it
    was removed.
+   *Consequence for E8:* the `INTERNET` permission comes back for this and only
+   this, which **supersedes E8's criterion A2** ("the shipped APK requests no
+   INTERNET permission"). A2 must be restated as "requests INTERNET, used only
+   for the announcement fetch and the opt-in analytics ping". qa owns
+   `docs/ACCEPTANCE.md` and re-grades it; the release decision that followed from
+   A2 — shipping with no network capability at all — is deliberately reversed
+   here, and the app's own privacy claim ("collects nothing") is narrowed to what
+   it now does.
 5. **The site identity is the operator's, not sigdetect's.** `snowcreeksoftware.com`
    stays the canonical site for all three products, as it is for onyx-tasks and
    minion. sigdetect gets its own pub and its own page under it.
