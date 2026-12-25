@@ -172,3 +172,59 @@ framing).
   colour) — that is the company-wide identity, and the sigdetect mark is one tile within it.
 - Rename `snowcreeksoftware.com`, or register `sigdetect.dev` (available, but a purchase and
   a decision, not a task).
+
+---
+
+## Drive receipt — 2026-12-23
+
+**Selection (bare `drive`).** One cluster, chosen by shared substrate: *the public
+release, made consistent*. The shared substrate is measured, not asserted — the
+`website/` binding root, the `sigdetect` pub on `snowcreeksoftware.com`, and the
+mark, in this repo and the two sibling workspaces. E8 (public release) and E9
+(house style) share it, and the site workspace's own tiles and branding share it
+too.
+
+**Bound, written before the loop ran.** Four units — grade E8's criteria; the
+mark; the pub tree and the announcement function; the client and the site. Each
+unit closes on its own measurement, and **the drive stops when no unit is left**
+rather than when it runs out of effort. One unit was re-scoped mid-drive (the
+function's location), and the reason is recorded on the epic.
+
+**Units.**
+
+| # | Unit | Closed on |
+|---|---|---|
+| 1 | Grade E8's twelve criteria | qa's verdicts in `docs/ACCEPTANCE.md` — 10 PASS, A11 FAIL, A12 UNPROVEN |
+| 2 | The mark | one geometry in `bin/generate_icon.py`; every artefact byte-identical to a render of it |
+| 3 | The pub tree and the announcement function | `GET /sigdetect/fn/latest_announcement` → 200 with the fragment, 204 for a future date |
+| 4 | The client and the site | consent prompt and announcement rendered on the emulator; 12 tests green |
+
+**Re-scoped (unit 3).** The function was first written to
+`freeloadr/snowcreeksoftware.com/pubs/sigdetect/functions/`, mirroring the
+sibling's layout. The push reported success and deployed nothing. A binding
+workspace deploys functions from its **binding root** — `website/functions/` — and
+the older pub tree is a different code path that a binding workspace never
+reaches. The sibling checkout carries both trees, identically; its older one is a
+stale duplicate. The function moved, and the SDK's relative path was re-resolved
+for its new depth (four levels up, not seven).
+
+**Two criteria that no longer describe the tree.** E8's A2 ("the shipped APK
+requests no INTERNET permission") is superseded — the permission returns for the
+announcement fetch and the opt-in analytics ping, and the release decision that
+followed from A2 (ship with no network capability at all) is deliberately
+reversed. A11's domain clause assumed a separate `sigdetect` domain; the site
+lives on the operator's own domain with its two siblings. qa owns
+`docs/ACCEPTANCE.md` and re-grades both.
+
+**Found and fixed while driving.** The icon's geometry was written down twice —
+in the committed SVGs and in the generator that renders the platform slots — and
+they had drifted. The adaptive-icon layers still carried the old three-event
+pulse while the master carried the new single peak, so the app and the site
+would have shown two different marks. One geometry now, written once.
+
+**Left undone, deliberately.** The `snowcreeksoftware` workspace still cannot
+publish: the deployed engine is 115 commits behind and lacks the site-branding
+route, so `freeloadr push` fails with `upload branding HTTP 404` — reproducible
+with the operator's tree unmodified. The tiles are authored and committed;
+publishing them needs `freeloadr nas deploy`, which restarts the engine behind
+all three products. That is the operator's call.
