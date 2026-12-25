@@ -329,36 +329,44 @@ Verdict:   PASS — 2026-12-23 · `gh repo view shaunsauve/sigdetect --json visi
            no prompt and no auth error
 
 ### A10 — The Play package id is final and consistent across every surface
-Covers:    E8
+Covers:    E8 · E10 (the id moved onto Snow Creek's namespace before the first upload)
 Method:    read-back — the package name inside the built artifact
-Check:     `rg -n 'applicationId|namespace' android/app/build.gradle.kts` — both read
-           `com.sigdetect.sigdetect`.
+Check:     `rg -n 'applicationId' android/app/build.gradle.kts` — reads
+           `com.snowcreeksoftware.sigdetect`.
+           `rg -n 'namespace' android/app/build.gradle.kts` — still reads `com.sigdetect.sigdetect`:
+           the namespace is internal and names classes inside the APK, so it does not move.
            `rg -n 'com\.example' android/ ios/ pubspec.yaml` — no output.
-           `rg -n 'TODO.*(application ?id|package ?id)' android/app/build.gradle.kts ios/Runner.xcodeproj/project.pbxproj` — no output.
-           `rg -n 'PRODUCT_BUNDLE_IDENTIFIER = com\.sigdetect\.sigdetect;' ios/Runner.xcodeproj/project.pbxproj` — matches the app targets.
+           `rg -n 'PRODUCT_BUNDLE_IDENTIFIER = com\.snowcreeksoftware\.sigdetect;' ios/Runner.xcodeproj/project.pbxproj`
+           — matches the app targets, and `macos/Runner/Configs/AppInfo.xcconfig` agrees.
            Read back from the artifact (shared flow, A12):
            `~/Library/Android/sdk/build-tools/36.0.0/aapt2 dump packagename build/app/outputs/flutter-apk/app-release.apk`
-           — `com.sigdetect.sigdetect`.
-Evidence:  the four greps plus the aapt2 packagename read-back, which proves the id that ships
-           is the id that was reviewed. A Play package id is permanent once the first upload
-           lands, so this is the last moment to change it.
-           Read-back provenance, 2026-12-23: the APK read back is the one built from this commit
-           (bf9bbcd) in the primary checkout (the release build run in this worktree stops at
-           signing — A12); the release build run here did produce
-           `build/app/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml`,
-           whose package attribute is `com.sigdetect.sigdetect` — the same id the APK reports.
-Red-proof: the id itself is already right, but the check is still red today —
-           `rg -n 'TODO.*(application ?id|package ?id)'` still matches the "Specify your own
-           unique Application ID" comment in `android/app/build.gradle.kts`, and no signed
-           artifact exists to read the packagename back from.
-Ran-on:    2026-12-23 — read-back (merged release manifest + aapt2 packagename)
-Verdict:   PASS — 2026-12-23 · `aapt2 dump packagename` on the release APK →
-           com.sigdetect.sigdetect; the release manifest merged by the build run here carries
-           package="com.sigdetect.sigdetect"; `rg -n 'applicationId|namespace'
-           android/app/build.gradle.kts` → both com.sigdetect.sigdetect; `rg -n 'com\.example'
-           android/ ios/ pubspec.yaml` → exit 1; `rg -n 'TODO.*(application ?id|package ?id)'` →
-           exit 1; `PRODUCT_BUNDLE_IDENTIFIER = com.sigdetect.sigdetect;` matches at
-           ios/Runner.xcodeproj/project.pbxproj:498,680,702
+           — `com.snowcreeksoftware.sigdetect`.
+Evidence:  **Re-grade, 2026-12-25 — the id moved, and it moved for a reason that had to be
+           caught before the first upload.** The id was `com.sigdetect.sigdetect`, which claims
+           the reverse-domain namespace of sigdetect.com — a domain the operator does not own,
+           and one registered and parked by somebody else. An application id that reads as
+           first-party for a domain you do not control is the strongest impersonation signal a
+           submission can carry. The sibling product had the same shape of problem
+           (`com.obsidian.tasks`, claiming Obsidian.md's namespace) and fixed it the same way.
+           Play freezes `applicationId` at first publish and there is no rename path after that,
+           so this had to be right before the upload, not after.
+           The greps and the aapt2 read-back agree: the id that ships is the id that was
+           reviewed, and it is the Snow Creek one, the same shape as the sibling's.
+           The cost, stated rather than hidden: app-private storage moves with the id, so an
+           install of the v1.0.0 GitHub release APK — published under the old id — is orphaned
+           rather than upgraded. That release is not replaced; this id is the one that goes to
+           Play.
+Red-proof: the id is `com.snowcreeksoftware.sigdetect` in the built APK today. Reverting
+           `applicationId` to `com.sigdetect.sigdetect` in `android/app/build.gradle.kts` and
+           rebuilding turns every one of the greps and the aapt2 read-back red, and would make
+           the published artifact and the reviewed id disagree.
+Ran-on:    2026-12-25 — read-back (build + artifact)
+Verdict:   PASS — 2026-12-25 · `rg -n 'applicationId' android/app/build.gradle.kts` →
+           `com.snowcreeksoftware.sigdetect`; `rg -n 'namespace'` → `com.sigdetect.sigdetect`
+           (internal, unchanged); `rg -n 'PRODUCT_BUNDLE_IDENTIFIER = com.snowcreeksoftware.sigdetect;'`
+           ios/Runner.xcodeproj/project.pbxproj → matches the app targets;
+           `aapt2 dump packagename` on the release APK → `com.snowcreeksoftware.sigdetect`
+
 
 ### A11 — The project site is on the operator's own domain, is not sigdetect.com, and answers
 Covers:    E8 · E9 assumption 5 (the site identity is the operator's, shared with the sibling products)

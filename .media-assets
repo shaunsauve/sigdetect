@@ -19,3 +19,17 @@ ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-76x76@1x.png
 ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-76x76@2x.png
 ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-83.5x83.5@2x.png
 ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png
+
+# The store listing images, and the pipeline's inputs.
+#
+# These live under a folder named `screenshots/`, which the pre-commit hook
+# reads as perceptual evidence and refuses by name — but they are not evidence.
+# They are shipped product assets: the annotated pages ARE the Play Store
+# listing, and the framed and raw captures are what the pipeline regenerates
+# them from. The sibling product keeps the same three stages under the same
+# folder name, so the layout matches.
+#
+# The glob is the hook's own override, and it is committed and reviewable.
+assets/screenshots/raw/*.png
+assets/screenshots/framed/*.png
+assets/screenshots/annotated/*.png

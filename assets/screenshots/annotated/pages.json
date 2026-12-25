@@ -1,0 +1,17 @@
+[
+  {
+    "file": "proximity_match.png",
+    "title": "Find It By Ear",
+    "subtitle": "The beep quickens as the signal gets stronger"
+  },
+  {
+    "file": "configuration.png",
+    "title": "Type Part of a Name",
+    "subtitle": "It matches on part of a device name, not all of it"
+  },
+  {
+    "file": "privacy_promise.png",
+    "title": "Nothing Leaves Your Device",
+    "subtitle": "Your searches and the devices you scan stay on your phone"
+  }
+]

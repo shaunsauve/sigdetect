@@ -29,7 +29,11 @@ STORE = os.path.join(ROOT, "public", "store")
 
 ICON = "play-icon-512.png"
 FEATURE = "play-feature-graphic.png"
-SCREENSHOT_PREFIX = "screenshot-"
+# The screenshots are the pipeline's output, not a folder of their own: they are
+# built by assets/screenshots/annotate_for_store.py into a canvas that is both
+# the Play listing image and the in-app Help page.
+SCREENSHOT_DIR = os.path.join(ROOT, "assets", "screenshots", "annotated")
+SCREENSHOT_PREFIX = ""
 
 
 def probe(path):
@@ -87,11 +91,15 @@ def check():
             "1024x500 PNG")
 
     print("Screenshots")
-    shots = sorted(f for f in os.listdir(STORE) if f.startswith(SCREENSHOT_PREFIX))
+    if not os.path.isdir(SCREENSHOT_DIR):
+        failures.append(f"{os.path.relpath(SCREENSHOT_DIR, ROOT)}: missing")
+        shots = []
+    else:
+        shots = sorted(f for f in os.listdir(SCREENSHOT_DIR) if f.endswith(".png"))
     if not 2 <= len(shots) <= 8:
         failures.append(f"screenshots: Play takes 2 to 8, this listing has {len(shots)}")
     for name in shots:
-        require(os.path.join(STORE, name),
+        require(os.path.join(SCREENSHOT_DIR, name),
                 lambda w, h, a: (320 <= w <= 3840 and 320 <= h <= 3840 and aspect_ok(w, h),
                                  f"{w}x{h}, aspect {w / h:.3f}"
                                  if 320 <= w <= 3840 and 320 <= h <= 3840 and aspect_ok(w, h)
