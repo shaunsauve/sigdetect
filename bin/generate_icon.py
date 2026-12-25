@@ -137,10 +137,6 @@ def masked_tile_svg(size, mask):
 # --------------------------------------------------------------- artefacts ---
 def build_layers():
     """The vector layers: mark, Android foreground/background/monochrome, master."""
-    write(os.path.join(ICON, "mark.svg"),
-          svg_doc(MASTER, MASTER, stroke_body(POINTS, STROKE, INK),
-                  "sigdetect mark — the pulse on a flat baseline. The symbol alone; "
-                  "the ground is a separate layer so the same geometry serves every role."))
     write(os.path.join(ICON, "background.svg"),
           svg_doc(ADAPTIVE, ADAPTIVE, f'<rect width="{ADAPTIVE}" height="{ADAPTIVE}" fill="{GROUND}"/>',
                   "Android adaptive background layer — the app's dark ground."))
