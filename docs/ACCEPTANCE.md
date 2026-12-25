@@ -35,28 +35,64 @@ the release's floor, not the product's whole bar.
 
 ---
 
-### A1 — The announcement/telemetry path is gone; nothing leaves the device
-Covers:    E8 · F022 · F023 · E8 assumption 2 (the hook is removed, not repointed at a backend)
-Method:    inspection
-Check:     Run all four greps; each must print nothing and exit 1.
-           1. `rg -n 'AnnouncementService|announcement_service|checkForAnnouncement' lib/ test/` — no output.
-           2. `rg -n 'package:http|package:geolocator|package:network_info_plus|example\.com' lib/` — no output.
-           3. `rg -n '^  (http|flutter_html|geolocator|network_info_plus):' pubspec.yaml` — no output.
-           4. `rg -n 'ann_install_id|ann_invocation_count|ann_cached_html|ann_dismissed_html' lib/` — no output.
-Evidence:  the four greps exit 1 with empty stdout; `ls lib/services/announcement_service.dart`
-           reports "No such file or directory"; `rg -n -i 'announcement' lib/ui/scan_screen.dart`
-           is empty — the startup announcement dialog goes with the path that fed it, and with it
-           the last `flutter_html` use. Grep 3 deliberately excludes `device_info_plus`: it stays,
-           because `lib/services/wifi_scanner.dart` and `lib/state/app_state.dart` use it for
-           Android SDK-level logic, not telemetry.
-Red-proof: the greps are red today — they name `lib/services/announcement_service.dart`, the
-           `AnnouncementService.checkForAnnouncement` call in `lib/state/app_state.dart:219`, the
-           `http` / `flutter_html` / `geolocator` / `network_info_plus` entries in `pubspec.yaml`,
-           and the `ann_install_id` pref keys. Re-adding one import turns any of them non-empty.
-Ran-on:    2026-12-23 — inspection (this worktree)
-Verdict:   PASS — 2026-12-23 · `rg -n 'AnnouncementService|announcement_service|checkForAnnouncement' lib/ test/`
-           → exit 1, empty stdout; all four greps exit 1 empty, `ls lib/services/announcement_service.dart`
-           → "No such file or directory", `rg -n -i 'announcement' lib/ui/scan_screen.dart` → exit 1
+### A1 — The announcement path carries no personal data: one destination, an opt-in token, and counters only
+Covers:    E8 · F022 · F023 · E9 assumption 4 (the path returns, but nothing identifying rides on it)
+Method:    inspection — the request set, the token's fields, and the opt-in gate
+Check:     1. Destination. `rg -n 'HttpClient|package:http|Socket|WebSocket|http\.' lib/` must name
+              only `lib/services/announcement_service.dart`, and that file's base URL and path
+              constant must resolve to exactly one URL.
+           2. No identifiers. `rg -n -i 'ssid|bssid|latitude|longitude|gps|macaddress|advertisingId|device_model|manufacturer'`
+              over the announcement service, model and controller must print nothing.
+           3. Opt-out token. The token built with consent withheld must carry exactly ADR-001's six
+              required fields — `v`, `install_id`, `platform`, `app_version`, `build`, `opt_in` — and
+              no extended field. Proven by `flutter test test/announcement_service_test.dart`.
+           4. Gate is structural. The extended fields are added to the token map only inside an
+              `if (optIn)` branch, so no call site can leak one by omitting a check.
+           5. Counts, not contents. Every counter sent is a count of things held, never the things.
+           6. Header, not query. `rg -n "X-Install-Token|'t':|queryParameters" lib/services/announcement_service.dart`
+              must show the token in the header and a single query parameter, `newer_than`, which is a date.
+Evidence:  **Re-grade, 2026-12-23 — E9 supersedes the previous wording.** The criterion was "the
+           announcement/telemetry path is gone"; E9 returns an announcement path, so that wording is
+           false by design and the requirement it protected — that nothing personal leaves the
+           device — is now stated directly.
+           Check 1: the network-primitive grep names one file, `lib/services/announcement_service.dart`;
+           its base URL is `https://snowcreeksoftware.com/sigdetect` and its path constant is
+           `/fn/latest_announcement` — one destination. No other file in `lib/` opens a socket.
+           Check 2: the identifier grep prints nothing across the service, model and controller; the
+           fields E8's telemetry carried (GPS coordinates, WiFi SSID and BSSID, device model) are
+           absent, and `device_info_plus` remains only for Android SDK-level logic in
+           `lib/services/wifi_scanner.dart`, never for telemetry.
+           Check 3: `flutter test test/announcement_service_test.dart` → 8 tests pass, including "the
+           install token omits every extended field when the user has not consented" and "the install
+           token omits a field it has no value for, rather than sending null".
+           Check 4: `lib/models/announcement.dart:130-135` adds each extended field inside its own
+           `if (… != null)` guard, and the caller at `lib/state/announcement_controller.dart:160-168`
+           passes every extended value as `optIn ? … : null` — the gate is structural, not a
+           convention a call site can forget.
+           Check 5: the counters are `store.savedQueryCount` (the number of distinct saved searches,
+           `lib/services/announcement_store.dart:115`) and `_matchedDeviceCount` (the number of
+           matched devices, `lib/state/app_state.dart:62`) — both integers; the query strings and
+           device names they count stay in the app's own storage and never enter the token.
+           The install ID is a UUIDv4 from `Random.secure()` minted locally
+           (`lib/services/announcement_store.dart:196-205`), not derived from the phone, and a
+           reinstall mints a new one.
+           Check 6: the token rides in the `X-Install-Token` header; the only query parameter is
+           `newer_than`, a `YYYY-MM-DD` date.
+           The shipped privacy documents now state this: `PRIVACY.md` and `README.md` describe one
+           announcement request and one declineable anonymous install token, and
+           `website/pages/privacy.html` says the same. They were false before this re-grade —
+           they claimed no `INTERNET` permission — and were corrected on 2026-12-23.
+Red-proof: adding one extended field to the token map outside the `optIn` guard, or one new network
+           primitive in `lib/`, turns checks 1 or 4 red; a query parameter beyond `newer_than`, or
+           the token moved into the query string, turns check 6 red. The identifiers E8 removed are
+           not present today, so check 2 is red only if one is reintroduced.
+Ran-on:    2026-12-23 — inspection (the primary checkout, after the E9 merge)
+Verdict:   PASS — 2026-12-23 · the network-primitive grep names only
+           `lib/services/announcement_service.dart` (one destination: base URL +
+           `/fn/latest_announcement`); the identifier grep over the announcement service, model and
+           controller prints nothing; `flutter test test/announcement_service_test.dart` → 8 passed,
+           including "the install token omits every extended field when the user has not consented";
+           the header/query grep shows `X-Install-Token` and a single `newer_than` date parameter
 
 ### A2 — The shipped APK requests INTERNET, and uses it only for the announcement fetch and the opt-in analytics ping
 Covers:    E8 · F015 · N004 · E9 assumption 4 (the permission returns for the announcement fetch and its opt-in ping, and for nothing else)
