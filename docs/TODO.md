@@ -11,15 +11,19 @@
   - [DONE] Perform full code audit + identify BLE device scanning issue
   - [DONE] Add explicit Location Services status check before BLE scan + clearer error message
   - [DONE] Add continuous animated progress indicator in basic mode during scan
-  - [TODO] Validate announcement API endpoint/config for production
+  - [DONE] Validate announcement API endpoint/config for production
+    - The announcement is a freeloadr function at `{siteUrl}/fn/latest_announcement`,
+      speaking ADR-001. Deployed and live; 200 with the fragment, 204 for a future
+      `newer_than`. The old `ANNOUNCEMENT_ENDPOINT` env var and the local test
+      server are gone with the E8 telemetry removal.
   - [TODO] Physical Android validation: BLE, WiFi, discovery/loss tones, pulse + haptics
+    - The only thing left in the app that has never run on real hardware. Needs a
+      phone with a Bluetooth radio; the emulator has none.
   - [DONE] Run `flutter analyze` and `flutter test` in a writable Flutter SDK environment
   - [DONE] Harden send workflow: conditional version bump, prune old artifacts, skip identical resend
   - [DONE] Validate announcement API endpoint/config for production
-    - Made endpoint configurable via ANNOUNCEMENT_ENDPOINT env var
-    - Created local test server (`tests/announcement_server.py`)
-    - Created testing guide (`tests/ANNOUNCEMENT_TESTING.md`)
-    - Added unit tests for announcement service
+    - Superseded by the entry above: this one described the removed placeholder
+      endpoint, and the local test server and testing guide went with it.
 
 ## Previous
 * [DONE] M3: Polish & Edge Cases

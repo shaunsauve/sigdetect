@@ -184,3 +184,42 @@ operator's own infrastructure.
 5. **The site identity is the operator's, not sigdetect's.** `snowcreeksoftware.com`
    stays the canonical site for all three products, as it is for onyx-tasks and
    minion. sigdetect gets its own pub and its own page under it.
+
+---
+
+## E10: Play Store listing
+
+**Intent.** The GitHub release exists and the app is installable, but it is not
+*distributed*. This is the listing a person sees before they install: the
+graphics, the copy, and the answers Play's Data Safety form demands — written
+down so the answers are decided rather than improvised at the console.
+
+**Why-chain.**
+
+- *Why this, why now:* E9 finished the app and the release; nothing since has put
+  it in front of anyone who has not already found the repository.
+- *What it serves:* the same distribution model as the website, one step
+  further out — the listing is the shop window, and it has to carry the same
+  promise the privacy policy makes.
+- *Why the assets are checked by script:* Play rejects a feature graphic that
+  carries an alpha channel, and it rejects a screenshot outside 16:9..9:16.
+  The site's own screenshots are 800x1600 — 1:2, and therefore invalid. A
+  rejection costs a review cycle, so the rule is a measurement, not a checklist.
+
+**Done.**
+
+- `public/store/` holds the icon, the feature graphic and three screenshots, all
+  checked by `bin/check_store_assets.py` against Play's own numbers.
+- The feature graphic is built by `bin/build_feature_graphic.py`, which imports
+  the brand generator, so the mark's geometry is never retyped.
+- `docs/PLAY-LISTING.md` answers every console field, including the Data
+  Safety form and the content rating, and records why where the answer is not
+  obvious.
+
+**Not done, and why.**
+
+- **Nothing has been submitted.** The AAB is built and signed; the Play Console
+  app does not exist yet, and creating it needs the operator's Google account.
+- **The listing's Data Safety answers are an assertion about code that a human
+  wrote.** They are accurate against the tree as it stands — the token's fields
+  were traced, field by field — but Play's review is the real check.
