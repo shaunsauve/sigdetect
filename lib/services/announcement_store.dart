@@ -63,12 +63,19 @@ class AnnouncementStore {
 
   /// Whether the user consented to the extended analytics fields.
   ///
-  /// WHY the default is consent rather than refusal: ADR-001 models the
-  /// declined state as a *narrower* event (the minimum needed to count
-  /// installs), and the sibling products ask on first run with the box
-  /// ticked. The prompt is shown once, at first launch, and the choice is
-  /// changeable from the Help panel afterwards.
-  bool get analyticsOptIn => _prefs.getBool(_kAnalyticsOptIn) ?? true;
+  /// WHY the default is refusal: the extended fields — OS version, locale,
+  /// launch count, days since install and the two counters — are opt-in, and
+  /// the answer that is in force until the user answers is this one. It was
+  /// the other way round: the prompt opened with the box ticked, and the same
+  /// flag was the value in force until the user touched it, so dismissing the
+  /// panel untouched recorded consent the user had never given. The sibling
+  /// product found the same thing and settled it the same way.
+  ///
+  /// A refusal still sends ADR-001's six required fields — the install id,
+  /// the platform, the build and the opt-in flag itself — because those are
+  /// what makes the request an announcement check rather than an anonymous
+  /// one. What a refusal stops is the tier that describes the user.
+  bool get analyticsOptIn => _prefs.getBool(_kAnalyticsOptIn) ?? false;
 
   /// Whether the consent prompt has already been shown on this install.
   bool get consentAsked => _prefs.getBool(_kConsentAsked) ?? false;

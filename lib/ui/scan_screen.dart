@@ -89,7 +89,17 @@ class _ScanScreenState extends State<ScanScreen> {
             context,
             initialValue: state.analyticsOptIn,
           );
-          if (!mounted || agreed == null) return;
+          if (!mounted) return;
+          if (agreed == null) {
+            // WHY: a dismissed prompt is an answer, not a postponement. The
+            // value in force until the user answers is the refusal, so the
+            // refusal is what gets recorded. Asking again next launch was
+            // considered and rejected: the prompt rides on a panel that is
+            // already appearing, so deferring it either never returns or
+            // becomes a per-launch nag.
+            state.markConsentAsked();
+            return;
+          }
           state.setAnalyticsOptIn(agreed);
           continue;
         }
@@ -445,7 +455,7 @@ Why devices disappear:
                   activeThumbColor: Colors.blueAccent,
                   title: const Text('Anonymous usage statistics', style: TextStyle(color: Colors.white, fontSize: 14)),
                   subtitle: const Text(
-                    'Never includes your searches, the devices you scan, or anything that identifies you or your phone.',
+                    'Off by default. Never includes your searches, the devices you scan, or anything that identifies you or your phone.',
                     style: TextStyle(color: Colors.white38, fontSize: 12),
                   ),
                 ),

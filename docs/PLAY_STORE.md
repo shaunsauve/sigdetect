@@ -92,11 +92,12 @@ terms, the names of the devices you scan and their signal strengths never leave
 it. There is no account, no sign-in, and no third-party analytics.
 
 The app makes one narrow request at launch — a check for announcements from the
-project's own site — and, only if you leave analytics on, an anonymous install
+project's own site — and, only if you turn analytics on, an anonymous install
 token: the app version, the platform, your language, launch count, and rough
 counts of what you have saved. It is a random ID minted on first launch, not
-derived from your phone. The consent prompt on first launch says so plainly,
-and you can change your mind in the settings.
+derived from your phone. Analytics are off by default: the consent prompt on
+first launch opens unticked and says so plainly, and you can change your mind
+in the settings.
 
 Read the full policy: https://snowcreeksoftware.com/sigdetect/privacy.html
 
@@ -197,14 +198,15 @@ reviewer is most likely to test against actual behaviour:
    uninstalling is not a *request* mechanism, and the Console's question is
    whether one exists. There is none, so the answer is No.
 2. **The opt-in tier is off until someone turns it on.** The consent prompt
-   defaults to *on* — the sibling product's default was changed to *off*, and
-   the reason it was changed there is a separate decision that has not been
-   made here. If the two products are to behave alike, this is the line to
-   change, and the change is in `lib/services/announcement_store.dart` and the
-   consent dialog. **It is a decision for the operator, and it changes what
-   the Optional tier means**: with the default on, the opt-in fields are sent
-   from the first launch unless the user declines, which is not what
-   "Optional" describes.
+   opens **unticked**, and dismissing it records the refusal rather than
+   postponing the question — so the extended fields are not sent unless
+   someone actively turns them on. This is what makes "Optional" literally
+   true, and it is the same rule the sibling product settled on, for the same
+   two reasons: a box that opens ticked is a decision the user never made, and
+   a prompt that returns every launch is a nag. The change is in
+   `lib/services/announcement_store.dart` (the default) and
+   `lib/ui/scan_screen.dart` (the dismissal path), and it is pinned by
+   `test/consent_test.dart`.
 
 ---
 

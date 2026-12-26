@@ -69,8 +69,9 @@ Future<bool?> showAnalyticsConsentDialog(
                 ),
                 const SizedBox(height: 12),
                 const Text(
-                  'If you turn this off, only the app version and a random install ID '
-                  'are sent, so the developer can count installs.',
+                  'This is off by default. If you leave it off, only the app version '
+                  'and a random install ID are sent, so the developer can count '
+                  'installs.',
                   style: TextStyle(color: Colors.white38, fontSize: 13),
                 ),
                 const SizedBox(height: 8),

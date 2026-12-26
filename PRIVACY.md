@@ -25,7 +25,8 @@ personal data.** Everything the app does happens on your device.
   against the radio results **on the device**, and they are never sent off it.
 - **No usage analytics beyond an opt-in install count.** There are no crash
   reports, no funnel tracking and no third-party analytics SDKs. The one
-  optional ping is an anonymous install token you can turn off.
+  optional ping is an anonymous install token, and it is **off until you turn
+  it on**.
 
 ## No account, no server, and one narrow network request
 
@@ -44,9 +45,10 @@ launch, not derived from your phone.
 
 **What never leaves your device:** your search terms, the names of the devices you
 scan, their signal strengths, your location, and anything that identifies you or
-your phone. Turn analytics off in the app's settings and only the app version and
-that random install ID are sent, so the developer can count installs. The consent
-prompt on first launch states this, and the choice is yours either way.
+your phone. Analytics are **off by default**: unless you turn them on, only the
+app version and that random install ID are sent, so the developer can count
+installs. The consent prompt on first launch states this with the box unticked,
+and you can change your mind in the app's settings at any time.
 
 ## Everything happens on your device
 

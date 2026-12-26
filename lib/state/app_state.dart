@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -40,9 +39,6 @@ class AppState extends ChangeNotifier {
   final _audioEngine = AudioEngine();
   SharedPreferences? _prefs;
   SearchHistory? _searchHistory;
-  String? _androidManufacturer;
-  String? _androidModel;
-  int? _androidSdkInt;
 
   /// The announcement surface (ADR-001): what the server has sent, what the
   /// user has already been shown, and the analytics consent.
@@ -133,7 +129,7 @@ class AppState extends ChangeNotifier {
     // WHY a listener: the announcement arrives from the network after the
     // screen is up, and the app has to hear about it to show it.
     _announcements.addListener(notifyListeners);
-    _initDeviceInfo(); _initPrefs(); _bindBleDebug(); _listenBleAdapterState(adapterStateStreamOverride ?? FlutterBluePlus.adapterState); _audioEngine.onPulse = () => notifyListeners();
+    _initPrefs(); _bindBleDebug(); _listenBleAdapterState(adapterStateStreamOverride ?? FlutterBluePlus.adapterState); _audioEngine.onPulse = () => notifyListeners();
   }
 
   // Getters
@@ -196,6 +192,10 @@ class AppState extends ChangeNotifier {
   /// Records the user's answer to the analytics consent prompt.
   void setAnalyticsOptIn(bool value) => _announcements.setAnalyticsOptIn(value);
 
+  /// Records that the consent prompt was answered — including by being
+  /// dismissed, which leaves the refusal in force.
+  void markConsentAsked() => _announcements.markConsentAsked();
+
   /// Records that the startup announcement has been read, and applies
   /// ADR-001's dismissal rule to the cached copy.
   void dismissAnnouncement() => _announcements.dismissPending();
@@ -228,15 +228,6 @@ class AppState extends ChangeNotifier {
   int get wifiMatchedCount => _matchedDevices.where((d) => d.source == DeviceSource.wifi).length;
   int get bleTotalCount => _bleDevices.length;
   int get wifiTotalCount => _wifiDevices.length;
-
-  Future<void> _initDeviceInfo() async {
-    if (defaultTargetPlatform != TargetPlatform.android) return;
-    try {
-      final info = await DeviceInfoPlugin().androidInfo;
-      _androidManufacturer = info.manufacturer; _androidModel = info.model; _androidSdkInt = info.version.sdkInt;
-      notifyListeners();
-    } catch (_) {}
-  }
 
   Future<void> _initPrefs() async {
     _prefs = await SharedPreferences.getInstance();

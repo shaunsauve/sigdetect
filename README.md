@@ -44,7 +44,7 @@ terms, the devices you scan and their signal strengths never leave it. There is
 no account and no server.
 
 The app makes one narrow request at launch — a check for announcements from the
-project's own site — and, only if you leave analytics on, an anonymous install
+project's own site — and, only if you turn analytics on, an anonymous install
 token (app version, platform, launch count, language, and rough counts of what you
 have saved). The consent prompt on first launch says so and the choice is yours.
 See [PRIVACY.md](PRIVACY.md) for the full policy.
@@ -52,7 +52,8 @@ See [PRIVACY.md](PRIVACY.md) for the full policy.
 ## Notes
 
 - Scanning is local and works offline. The only network use is the launch-time
-  announcement check, plus an anonymous install token if you leave analytics on.
+  announcement check, plus an anonymous install token if you turn analytics on.
+  Analytics are off by default.
   No third-party tracking of any kind.
 - Bluetooth, Wi-Fi and location permissions are requested only because Android
   requires them before an app can enumerate nearby radio devices.
