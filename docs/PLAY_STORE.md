@@ -256,7 +256,18 @@ emulator has no Bluetooth radio. That is left visible rather than hidden.
 - [ ] Release bundle builds and is signed — **done**;
       `flutter build appbundle --release` produces
       `build/app/outputs/bundle/release/app-release.aab`, signed with the upload
-      key (`META-INF/UPLOAD.RSA`).
+      key (`META-INF/UPLOAD.RSA`). The build the Play Console gets, with its
+      digests so it can be checked rather than trusted:
+
+      | Artifact | Size | sha256 |
+      |---|---|---|
+      | `app-release.aab` | 43,125,995 | `50f7cc3b2c3d68c7c47d64e33d53ebdf21acd78190f8796053f24cb7682a7315` |
+      | `app-release.apk` | 51,729,509 | `398ce797477a14420c432af662e94f0391e5c1144a47a945fa413c47b67cb90d` |
+
+      Both are published on the GitHub release as `sigdetect-1.0.0.aab` and
+      `sigdetect-1.0.0.apk`, and both are byte-identical to the builds above.
+      The APK reports `com.snowcreeksoftware.sigdetect` and is signed by
+      `CN=sigdetect, OU=Release, O=sigdetect, L=NA, ST=NA, C=NA`.
 - [ ] **`jarsigner -verify`** on the bundle passes.
 - [ ] Play Console app created under `8545151346145845523` for
       `com.snowcreeksoftware.sigdetect`. **Not done — it needs the operator's

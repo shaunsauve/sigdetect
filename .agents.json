@@ -36,5 +36,15 @@
       ],
       "notes": "Flutter app with no UI journey catalog and no acceptance criteria yet; E8 (public release) is the only epic. Created docs/EPICS.md on first pm run."
     }
+  },
+  "send": {
+    "build": "flutter build apk --{mode}",
+    "artifact_glob": "build/app/outputs/flutter-apk/app-{mode}.apk",
+    "destination": {
+      "windows": "C:\\Users\\user\\Dropbox\\sigdetect",
+      "mac": "/Users/user/Library/CloudStorage/Dropbox/sigdetect"
+    },
+    "filename": "sigdetect-v{version}b{build}-{mode_abbr}.apk",
+    "_note": "Version and build number are read from pubspec.yaml by the builder's own Flutter extraction; the patterns the skill's table lists are matched without re.M, so an anchored ^version: never matched a pubspec that starts with name:"
   }
 }
