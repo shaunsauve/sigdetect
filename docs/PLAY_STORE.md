@@ -261,8 +261,8 @@ emulator has no Bluetooth radio. That is left visible rather than hidden.
 
       | Artifact | Size | sha256 |
       |---|---|---|
-      | `app-release.aab` | 43,126,047 | `48948fa6bd88b5bea25a5572ce3e0ea0d0acba80a6f7fb9b99732f8d83e337d3` |
-      | `app-release.apk` | 51,729,505 | `d3ac605bee2fed64feec7d09917bf3d57500dff8e8a9021bea2dc7aeab056008` |
+      | `app-release.aab` | 43,125,968 | `f1c107757ceabd0bc9e3920b2d7b9ebfb38f3ea060ee24562df78a8b3a47a66f` |
+      | `app-release.apk` | 51,729,509 | `a7009df3fc419191449195f6485eb0eda133ca5bd599976530f826953bc6c46c` |
 
       Both are published on the GitHub release as `sigdetect-1.0.0.aab` and
       `sigdetect-1.0.0.apk`, and both are byte-identical to the builds above.
