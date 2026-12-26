@@ -5,7 +5,7 @@ import 'state/app_state.dart';
 import 'ui/scan_screen.dart';
 
 const String appVersion = '1.0.0';
-const int appBuild = 120;
+const int appBuild = 122;
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
