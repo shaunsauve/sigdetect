@@ -45,8 +45,10 @@ void main() {
     // Its primary control: the Start button on the initial screen.
     expect(find.text('Start'), findsOneWidget);
 
-    // The guidance shown directly under it.
-    expect(find.text('Swipe or press Start to begin'), findsOneWidget);
+    // The guidance shown directly under it. With no name entered the app
+    // cannot match anything, so it says what it needs rather than promising
+    // a start it cannot deliver.
+    expect(find.text('Enter a device name to begin'), findsOneWidget);
 
     // Configuration is still reachable from the header.
     expect(find.byIcon(Icons.settings), findsOneWidget);

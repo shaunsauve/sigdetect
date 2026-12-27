@@ -3,9 +3,18 @@ import 'package:permission_handler/permission_handler.dart';
 import '../models/scanned_device.dart';
 
 class ScanPermissionHandler {
+  /// Test seam, mirroring AppState.adapterStateStreamOverride.
+  ///
+  /// WHY it exists: the permission plugin has no platform channel on a test
+  /// host, so without this a test can never see a scan BEGIN — and "the scan
+  /// did not begin" is the very defect this guards against. The app's own
+  /// start button was silent once, and a silent button is not a crash.
+  static bool grantAll = false;
+
   /// Request all permissions needed for the given scan type.
   /// Returns true if all required permissions are granted.
   Future<bool> ensurePermissions(ScanType scanType) async {
+    if (grantAll) return true;
     final needed = <Permission>[];
 
     if (scanType == ScanType.ble || scanType == ScanType.both) {
@@ -36,6 +45,7 @@ class ScanPermissionHandler {
   /// Check if any required permission is permanently denied.
   /// If so, the user must go to system settings to grant it.
   Future<bool> anyPermanentlyDenied(ScanType scanType) async {
+    if (grantAll) return false;
     if (scanType == ScanType.ble || scanType == ScanType.both) {
       if (await Permission.bluetoothScan.isPermanentlyDenied) return true;
     }

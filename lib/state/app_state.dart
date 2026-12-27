@@ -246,6 +246,15 @@ class AppState extends ChangeNotifier {
     _showConfigIcon = _prefs?.getBool('show_config_icon') ?? true;
     _speakerEnabled = _prefs?.getBool('speaker_enabled') ?? true;
     _bleGracePeriod = _prefs?.getInt('ble_grace_period') ?? 1;
+    // WHY this was missing: every other setting on this screen is persisted,
+    // and this one was not — so a user who chose BLE-only (or WiFi-only, on a
+    // device with no useful WiFi) silently got "Both" back on the next
+    // launch, and had to go and choose it again.
+    final savedScanType = _prefs?.getString('scan_type');
+    if (savedScanType != null) {
+      final matches = ScanType.values.where((e) => e.name == savedScanType);
+      if (matches.isNotEmpty) _scanType = matches.first;
+    }
     _searchHistory = SearchHistory(_prefs!);
     _matchedDeviceCount = _prefs?.getInt('matched_device_count') ?? 0;
     _audioEngine.enabled = _speakerEnabled;
@@ -297,7 +306,7 @@ class AppState extends ChangeNotifier {
     _proximityEnabled = value; _prefs?.setBool('proximity_enabled', value); notifyListeners();
   }
 
-  void setScanType(ScanType value) { _scanType = value; notifyListeners(); }
+  void setScanType(ScanType value) { _scanType = value; _prefs?.setString('scan_type', value.name); notifyListeners(); }
   void setAppMode(AppMode value) { _appMode = value; if (_appMode == AppMode.basic) { _audioEngine.stopPulse(); } notifyListeners(); }
   void toggleSpeaker() { setSpeakerEnabled(!_speakerEnabled); }
 

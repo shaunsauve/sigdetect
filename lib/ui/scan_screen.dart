@@ -24,6 +24,13 @@ class _ScanScreenState extends State<ScanScreen> {
   final _queryController = TextEditingController();
   final _wifiQueryController = TextEditingController();
   final _bleQueryController = TextEditingController();
+
+  // WHY a focus node each: when the sheet opens because the user pressed Start
+  // with no name entered, that field has to take the caret so the keyboard
+  // comes up over the thing they are missing.
+  final _queryFocus = FocusNode();
+  final _wifiQueryFocus = FocusNode();
+  final _bleQueryFocus = FocusNode();
   Timer? _ageTimer;
 
   /// WHY a flag: the announcement and the consent prompt are both modal, and
@@ -163,16 +170,45 @@ class _ScanScreenState extends State<ScanScreen> {
     ];
   }
 
+  /// Can the app start scanning as things stand?
+  ///
+  /// WHY one place: the button, the swipe and the hint all have to agree, or
+  /// the button looks live and does nothing — which is the bug this replaces.
+  /// An empty query matches nothing (MatchEngine returns an empty result for
+  /// it), so a name really is required before a scan is worth starting.
+  bool _canStart(AppState state) => state.useSeparateQueries
+      ? (state.wifiQuery.isNotEmpty || state.bleQuery.isNotEmpty)
+      : state.query.isNotEmpty;
+
+  /// Starts a scan in the mode the user has enabled.
+  void _startScanning(AppState state) {
+    if (state.basicEnabled) state.setAppMode(AppMode.basic);
+    else if (state.proximityEnabled) state.setAppMode(AppMode.metalDetector);
+    state.startScan();
+  }
+
+  /// Takes the user to the one field they are missing, and then honours the
+  /// start they asked for.
+  ///
+  /// WHY: tapping a button that does nothing is the defect. The name field
+  /// lives in the configuration sheet, so the sheet is where the user has to
+  /// go — and it opens with that field focused and the keyboard up, so the
+  /// next thing they see is the thing they need. Pressing Done on the keyboard
+  /// closes the sheet and starts the scan.
+  Future<void> _promptForName(BuildContext context, AppState state) async {
+    final start = await _showConfig(context, forStart: true);
+    if (start && _canStart(state)) _startScanning(state);
+  }
+
   void _handleSwipe(AppState state, double velocity) {
     if (velocity < 0) { // Swipe Left (Forward)
       if (!state.scanning) {
-        final canStart = state.useSeparateQueries
-            ? (state.wifiQuery.isNotEmpty || state.bleQuery.isNotEmpty)
-            : state.query.isNotEmpty;
-        if (canStart) {
-          if (state.basicEnabled) state.setAppMode(AppMode.basic);
-          else if (state.proximityEnabled) state.setAppMode(AppMode.metalDetector);
-          state.startScan();
+        if (_canStart(state)) {
+          _startScanning(state);
+        } else {
+          // WHY the same door as the button: a swipe that does nothing is the
+          // same defect as a button that does nothing.
+          _promptForName(context, state);
         }
       } else {
         // Forward from basic to proximity if enabled; otherwise dead end
@@ -265,13 +301,15 @@ class _ScanScreenState extends State<ScanScreen> {
               _buildPillContainer(
                 child: InkWell(
                   onTap: () {
-                     final canStart = state.useSeparateQueries 
-                        ? (state.wifiQuery.isNotEmpty || state.bleQuery.isNotEmpty)
-                        : state.query.isNotEmpty;
-                     if (canStart) {
-                       if (state.basicEnabled) state.setAppMode(AppMode.basic);
-                       else if (state.proximityEnabled) state.setAppMode(AppMode.metalDetector);
-                       state.startScan();
+                     if (_canStart(state)) {
+                       _startScanning(state);
+                     } else {
+                       // WHY: the button used to check the same condition and
+                       // simply do nothing when it was false. On a fresh install
+                       // the query is empty, so the first thing a new user did —
+                       // tap Start, or swipe — did nothing at all, with no
+                       // message. Now it takes them to the field they need.
+                       _promptForName(context, state);
                      }
                   },
                   borderRadius: BorderRadius.circular(32),
@@ -280,7 +318,14 @@ class _ScanScreenState extends State<ScanScreen> {
                 isDisabled: !(state.basicEnabled || state.proximityEnabled),
               ),
               const SizedBox(height: 16),
-              const Text('Swipe or press Start to begin', style: TextStyle(color: Colors.white38, fontSize: 12)),
+              // WHY the hint changes: "Swipe or press Start to begin" was a
+              // promise the app could not keep until a name had been typed.
+              Text(
+                _canStart(state)
+                    ? 'Swipe or press Start to begin'
+                    : 'Enter a device name to begin',
+                style: const TextStyle(color: Colors.white38, fontSize: 12),
+              ),
               if (state.error != null) _buildErrorDisplay(state),
             ],
           ),
@@ -487,8 +532,21 @@ Why devices disappear:
     );
   }
 
-  void _showConfig(BuildContext context) {
-    showModalBottomSheet(
+  /// Opens the configuration sheet.
+  ///
+  /// [forStart] means the sheet was opened because the user pressed Start (or
+  /// swiped) with no name to scan for. In that case the name field takes the
+  /// caret, and the sheet returns true when the user is done with it — which
+  /// is how the start they asked for actually happens.
+  ///
+  /// Returns whether the sheet closed with a name entered and was opened for
+  /// starting.
+  Future<bool> _showConfig(BuildContext context, {bool forStart = false}) async {
+    // WHY a flag and not a bare request: the sheet's builder runs again on
+    // every state change, and each run would ask for focus again — which
+    // would fight the user if they had already moved the caret elsewhere.
+    var focusRequested = false;
+    final result = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: const Color(0xFF1A1A1A),
@@ -502,6 +560,23 @@ Why devices disappear:
                 if (!_queryController.selection.isValid) _queryController.text = state.query;
                 if (!_wifiQueryController.selection.isValid) _wifiQueryController.text = state.wifiQuery;
                 if (!_bleQueryController.selection.isValid) _bleQueryController.text = state.bleQuery;
+
+                if (forStart && !focusRequested) {
+                  focusRequested = true;
+                  // WHY after the frame: a focus request before the field is
+                  // mounted is dropped, and this is the only moment the field
+                  // exists. The keyboard then comes up over the field the user
+                  // is missing instead of over the sheet.
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    final FocusNode node;
+                    if (state.useSeparateQueries) {
+                      node = state.wifiQuery.isEmpty ? _wifiQueryFocus : _bleQueryFocus;
+                    } else {
+                      node = _queryFocus;
+                    }
+                    if (!node.hasFocus) node.requestFocus();
+                  });
+                }
 
                 return SingleChildScrollView(
                   child: Column(
@@ -521,11 +596,11 @@ Why devices disappear:
                         ],
                       ),
                       if (!state.useSeparateQueries)
-                        _buildHistoryField(controller: _queryController, hint: 'Substring...', history: state.combinedHistory, onChanged: (v) => state.setQuery(v), thresholdValue: state.signalThreshold, onThresholdChanged: (v) => state.setSignalThreshold(v))
+                        _buildHistoryField(controller: _queryController, hint: 'Substring...', history: state.combinedHistory, onChanged: (v) => state.setQuery(v), thresholdValue: state.signalThreshold, onThresholdChanged: (v) => state.setSignalThreshold(v), focusNode: _queryFocus, onSubmitted: forStart ? (_) => Navigator.pop(context, true) : null)
                       else ...[
-                        _buildHistoryField(controller: _wifiQueryController, hint: 'WiFi Substring...', history: state.wifiHistory, onChanged: (v) => state.setWifiQuery(v), thresholdValue: state.wifiThreshold, onThresholdChanged: (v) => state.setWifiThreshold(v)),
+                        _buildHistoryField(controller: _wifiQueryController, hint: 'WiFi Substring...', history: state.wifiHistory, onChanged: (v) => state.setWifiQuery(v), thresholdValue: state.wifiThreshold, onThresholdChanged: (v) => state.setWifiThreshold(v), focusNode: _wifiQueryFocus, onSubmitted: forStart ? (_) => Navigator.pop(context, true) : null),
                         const SizedBox(height: 4),
-                        _buildHistoryField(controller: _bleQueryController, hint: 'BLE Substring...', history: state.bleHistory, onChanged: (v) => state.setBleQuery(v), thresholdValue: state.bleThreshold, onThresholdChanged: (v) => state.setBleThreshold(v)),
+                        _buildHistoryField(controller: _bleQueryController, hint: 'BLE Substring...', history: state.bleHistory, onChanged: (v) => state.setBleQuery(v), thresholdValue: state.bleThreshold, onThresholdChanged: (v) => state.setBleThreshold(v), focusNode: _bleQueryFocus, onSubmitted: forStart ? (_) => Navigator.pop(context, true) : null),
                       ],
                       const SizedBox(height: 8),
                       _rowToggle(context, 'Separate Queries', state.useSeparateQueries, (v) => state.setUseSeparateQueries(v), 'Use different search strings for WiFi and BLE.'),
@@ -641,6 +716,7 @@ Why devices disappear:
         );
       },
     );
+    return result ?? false;
   }
 
   Widget _modeChip(BuildContext context, String label, bool selected, Function(bool) onSelected) {
@@ -717,13 +793,20 @@ Why devices disappear:
     );
   }
 
-  Widget _buildHistoryField({required TextEditingController controller, required String hint, required List<String> history, required Function(String) onChanged, int? thresholdValue, Function(int)? onThresholdChanged}) {
+  Widget _buildHistoryField({required TextEditingController controller, required String hint, required List<String> history, required Function(String) onChanged, int? thresholdValue, Function(int)? onThresholdChanged, FocusNode? focusNode, ValueChanged<String>? onSubmitted}) {
     return Row(
       children: [
         Expanded(
           child: TextField(
             controller: controller,
+            focusNode: focusNode,
             onChanged: (v) => onChanged(v.trim()),
+            // WHY Done: the sheet opens with the caret in this field when the
+            // user pressed Start with nothing to scan for, and Done is the
+            // gesture that says "that is the name" — it closes the sheet and
+            // the scan begins.
+            onSubmitted: onSubmitted,
+            textInputAction: onSubmitted != null ? TextInputAction.done : TextInputAction.next,
             style: const TextStyle(color: Colors.white, fontSize: 14),
             decoration: InputDecoration(
               hintText: hint,
