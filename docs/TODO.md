@@ -81,3 +81,6 @@
   - DONE — published at https://snowcreeksoftware.com/sigdetect (HTTP 200)
 - [x] **T-E8-11**: Build the signed release artifacts (A12) — stream: release
   - DONE — signed app-release.aab and app-release.apk build from the release tree
+
+### Parked 2026-12-27
+- [ ] **T-PLAY-STORE-SUBMISSION — In /Users/user/src/sigdetect, create the Play Console app for com.snowcreeksoftware.sigdetect under Snow Creek Software (developer 8545151346145845523), upload build/app/outputs/bundle/release/app-release.aab (sha256 0d01bd78fb7a8c2fa993807efcba963a7acb13311d8bb4db182393ac949ee905), and fill the listing, Data Safety form and location-permission justification from docs/PLAY_STORE.md — done means the app exists in the Console with a draft release uploaded; branch main, committed not landed is not applicable, the tree is clean**
