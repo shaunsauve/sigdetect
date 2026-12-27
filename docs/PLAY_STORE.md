@@ -287,6 +287,33 @@ emulator has no Bluetooth radio. That is left visible rather than hidden.
       run on real hardware, and the emulator has no Bluetooth radio.
 - [ ] Release published to **Internal testing** first, not production.
 
+## Where the artifacts are
+
+One build, one binary, in three places. All three are byte-identical, so which
+one a person uploads or installs does not matter:
+
+| Where | What | For |
+|---|---|---|
+| `~/Downloads/sigdetect/sigdetect-v1.0.0b123-play.aab` | the app bundle | **the Play upload** — this is the file the Console takes |
+| `~/Downloads/sigdetect/sigdetect-v1.0.0b123-rel.apk` | the APK | sideloading, and the build the bundle came from |
+| `~/Library/CloudStorage/Dropbox/sigdetect/sigdetect-v1.0.0b123-rel.apk` | the APK | distribution |
+| `github.com/shaunsauve/sigdetect/releases/tag/v1.0.0` | both | the public download |
+
+The bundle and the APK carry the same versionCode (123) and the same package
+id (`com.snowcreeksoftware.sigdetect`) — they are the same app, and only the
+bundle can be uploaded to Play.
+
+The folder names are deliberate. The bundle carries `-play-` so the upload
+artifact is unmistakable in a folder that also holds the installable one, and
+neither can be confused with the superseded build that briefly sat in another
+product's folder.
+
+**One build, one binary.** `bin/send.sh` used to build with
+`--no-tree-shake-icons`, which keeps the icon font whole and produces a
+*larger* APK for the *same* version code — so the artifact the script dropped
+next to the published one differed from it while claiming the same build. The
+exception is gone.
+
 ## Known blockers
 
 - **Nothing has been submitted.** The bundle is built and signed; the Console

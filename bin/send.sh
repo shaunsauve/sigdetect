@@ -39,7 +39,11 @@ VERSION_LINE=$(grep '^version: ' "$PUBSPEC")
 VERSION=$(echo "$VERSION_LINE" | cut -d' ' -f2 | tr '+' 'b')
 
 echo "Building sigdetect v$VERSION..."
-flutter build apk --release --no-tree-shake-icons
+# WHY no --no-tree-shake-icons: that flag keeps the icon font whole, which makes
+# a LARGER binary for the SAME version code — so the artifact this script drops
+# next to the published one differed from it while claiming the same build.
+# One build, one binary, wherever it lands.
+flutter build apk --release
 
 # Ensure the release directory exists
 mkdir -p "$APK_DIR"
@@ -90,3 +94,22 @@ fi
 
 cp "$APK" "$DEST/"
 echo "Copied $(basename "$APK") to $DEST"
+
+# --- The Play upload bundle ---
+#
+# WHY the second artifact: Google Play takes an app bundle, not an APK. The
+# bundle carries the same build (same versionCode, same package id), so the two
+# are the same app — but only the bundle can be uploaded. Leaving it out means
+# the one file the submission needs is the one file not in the folder.
+#
+# The name carries "-play-" so the upload artifact is unmistakable in a folder
+# that also holds the installable one. It is not signed with the upload key by
+# this script: Gradle signs the bundle with it when the bundle is built.
+BUNDLE="build/app/outputs/bundle/release/app-release.aab"
+if [[ -f "$BUNDLE" ]]; then
+  BUNDLE_TARGET="sigdetect-v$VERSION-play.aab"
+  cp "$BUNDLE" "$DEST/$BUNDLE_TARGET"
+  echo "Copied $BUNDLE_TARGET to $DEST"
+else
+  echo "NOTE: $BUNDLE not found — build it with 'flutter build appbundle --release'" >&2
+fi
