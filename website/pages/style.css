@@ -33,11 +33,22 @@ main{flex:1}
 .copy ul{margin-left:1.1rem}
 .copy li{margin-bottom:.35rem}
 .shot{width:100%;height:auto;border:1px solid var(--border);border-radius:14px;background:var(--bg-card)}
-.howto{background:var(--bg-card);border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
-.steps{list-style:none;counter-reset:step;display:grid;grid-template-columns:repeat(3,1fr);gap:1.25rem;margin-top:1.5rem}
-.steps li{counter-increment:step;background:var(--bg);border:1px solid var(--border);border-radius:14px;padding:1.25rem}
-.steps li::before{content:counter(step);display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:var(--accent);color:#04121e;font-weight:700;margin-bottom:.6rem}
-.steps b{display:block;color:var(--text-bright);margin-bottom:.3rem}
+.manual{background:#fff;color:#111;padding:3.5rem 0 2.5rem}
+.manual h2{color:#111;font-size:clamp(1.6rem,4vw,2.2rem);letter-spacing:-.03em;margin-bottom:.35rem}
+.manual .deck{color:#333;margin-bottom:1.75rem;max-width:36rem}
+.manual-steps{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:1.75rem}
+.manual-steps li{display:flex;flex-direction:column;align-items:flex-start}
+.manual-steps .n{width:34px;height:34px;border-radius:50%;background:#111;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
+.manual-steps h3{color:#111;font-size:1.25rem;margin:.7rem 0 .8rem;letter-spacing:-.02em}
+.manual-steps img,.manual-steps .screen{width:100%;height:auto;border-radius:16px;border:1px solid #e4e4e4;background:#000}
+.manual-steps .happens{margin-top:.8rem;color:#222;font-size:.98rem}
+.screen{aspect-ratio:9/16;display:flex;flex-direction:column;overflow:hidden;color:#fff}
+.screen .half{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:1rem}
+.screen .pass{background:#2eae4e}
+.screen .fail{background:#e53935}
+.screen .word{font-size:2.6rem;font-weight:750;line-height:1}
+.screen .radio{opacity:.85}
+.screen .target{margin-top:.45rem;background:rgba(0,0,0,.16);border-radius:8px;padding:.15rem .55rem;font-weight:700;font-size:.9rem}
 .privacy{background:var(--bg-card);border-top:1px solid var(--border)}
 .privacy .wrap{max-width:46rem}
 .privacy h2{color:var(--text-bright);margin-bottom:.6rem}
@@ -48,5 +59,5 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:1rem;align-items:center;justify-con
 @media (max-width:820px){
   .feature .wrap{grid-template-columns:1fr}
   .feature.flip .copy{order:0}
-  .steps{grid-template-columns:1fr}
+  .manual-steps{grid-template-columns:1fr}
 }

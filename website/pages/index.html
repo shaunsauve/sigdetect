@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>sigdetect - find nearby wireless devices by sound</title>
-  <meta name="description" content="sigdetect finds nearby Bluetooth and WiFi devices by name and homes in on them by ear. Type part of a device name and walk towards it while the beep quickens. Android and iOS, free, open source, and local-first.">
+  <meta name="description" content="sigdetect is a quick check that a WiFi or Bluetooth device is present. Green means it is here, red means it is not. The same app scans and beeps faster as you walk closer.">
   <link rel="icon" type="image/svg+xml" href="assets/sigdetect_favicon.svg">
-  <link rel="stylesheet" href="style.css?v=2026-12-24">
+  <link rel="stylesheet" href="style.css?v=2026-12-29">
 </head>
 <body>
   <nav class="topbar" aria-label="Site">
@@ -16,8 +16,8 @@
     <header class="hero">
       <div class="wrap">
         <img class="hero-logo" src="assets/sigdetect_icon.svg" alt="The sigdetect mark: one beat on a flat baseline">
-        <h1>Find it by sound.</h1>
-        <p class="lede">sigdetect finds nearby Bluetooth and WiFi devices by name and homes in on them by ear. Type part of a device name, start scanning, and walk towards it &mdash; the beep quickens as the signal gets stronger. Like a metal detector for WiFi and Bluetooth.</p>
+        <h1>Is it there?</h1>
+        <p class="lede">A quick check that a WiFi or Bluetooth device is present. Type part of the name. Green means it is here, red means it is not. When you also need to find it, the same app scans what is nearby and the beep quickens as you walk closer.</p>
         <div class="badges">
           <span class="badge">Android</span>
           <span class="badge">iOS</span>
@@ -34,51 +34,31 @@
       </div>
     </header>
 
-    <section class="feature">
+    <section class="manual">
       <div class="wrap">
-        <div class="copy">
-          <h2>Type part of the name</h2>
-          <p>You do not need the exact name. Type <b>Office</b> and it matches <b>Office-AP-3F</b>; type <b>Tag</b> and it matches every tag whose advertised name contains it. Matching is case-insensitive, across both Bluetooth and WiFi.</p>
-          <ul>
-            <li>Bluetooth Low Energy and WiFi access points, side by side</li>
-            <li>A signal-strength reading for every match</li>
-            <li>Discovery tone when a device appears, loss tone when it goes</li>
-          </ul>
-        </div>
-        <img class="shot" src="assets/images/sigdetect_start.png" alt="The sigdetect start screen: a large Start button with the words Enter a device name to begin beneath it, and the speaker, help and settings buttons in the top right" width="800" height="1600" loading="lazy">
-      </div>
-    </section>
-
-    <section class="feature flip">
-      <div class="wrap">
-        <div class="copy">
-          <h2>Walk towards the beep</h2>
-          <p>The beep is the point. It starts slow when the signal is weak and quickens as you close in, so you can keep your eyes on the wall instead of the screen. It is a metal detector you carry, not a chart you read.</p>
-          <ul>
-            <li>Proximity pulse mapped from signal strength, with smoothing so the rate does not jump</li>
-            <li>Speaker toggle, so it can stay silent when you need it to</li>
-            <li>Haptic feedback alongside the audio</li>
-          </ul>
-        </div>
-        <img class="shot" src="assets/images/sigdetect_proximity.png" alt="The sigdetect proximity view: a matched WiFi access point named Office-AP-3F with a LIVE badge, a signal-strength reading of -50 dBm and a signal bar" width="800" height="1600" loading="lazy">
-      </div>
-    </section>
-
-    <section class="howto">
-      <div class="wrap">
-        <h2 style="color:#fff">How it works</h2>
-        <ol class="steps">
+        <h2>How to use</h2>
+        <p class="deck">One move, then the screen you get. A project build can ship with the name already filled in.</p>
+        <ol class="manual-steps">
           <li>
-            <b>Grant permissions</b>
-            Bluetooth and location on Android, Bluetooth on iOS. Location is needed only because Android requires it to enumerate nearby WiFi and Bluetooth devices.
+            <span class="n">1</span>
+            <h3>Type part of the name.</h3>
+            <img src="assets/images/sigdetect_start.png" alt="Start screen. A Start button, and the line Enter a device name to begin." width="800" height="1600">
+            <p class="happens">Start waits until a WiFi or Bluetooth name is in. Part of the name is enough.</p>
           </li>
           <li>
-            <b>Type a name and scan</b>
-            Tap Start. The first time, it asks you for the name and opens the field for it; after that, Start and a swipe both begin the scan. Matches appear as they are found, with their signal strength.
+            <span class="n">2</span>
+            <h3>Read pass or fail.</h3>
+            <div class="screen" role="img" aria-label="Basic screen. Wifi Pass for Office-AP. Bluetooth Fail for Tag.">
+              <div class="half pass"><div class="word">Pass</div><div class="radio">Wifi</div><div class="target">Office-AP</div></div>
+              <div class="half fail"><div class="word">Fail</div><div class="radio">Bluetooth</div><div class="target">Tag</div></div>
+            </div>
+            <p class="happens">Green means that device is present. Red means it is not.</p>
           </li>
           <li>
-            <b>Follow the sound</b>
-            Leave the speaker on and walk towards the beep. It quickens as you get closer. Stop when it is fastest.
+            <span class="n">3</span>
+            <h3>Walk toward the beep.</h3>
+            <img src="assets/images/sigdetect_proximity.png" alt="Proximity screen. Office-AP-3F is live at -50 dBm, with a signal bar and Stop Tracking." width="800" height="1600">
+            <p class="happens">This is the scan. The strongest match beeps faster as you get closer.</p>
           </li>
         </ol>
       </div>
