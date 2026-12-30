@@ -102,8 +102,31 @@
   <footer>
     <div class="wrap">
       <span>sigdetect &mdash; free and open source, from <a href="https://snowcreeksoftware.com">Snow Creek Software</a></span>
-      <span><a href="https://github.com/shaunsauve/sigdetect">GitHub</a> &middot; <a href="privacy.html">Privacy</a> &middot; <a href="https://github.com/shaunsauve/sigdetect/issues">Report an issue</a></span>
+      <span><a class="share" href="mailto:?subject=sigdetect&amp;body=https%3A%2F%2Fsnowcreeksoftware.com%2Fsigdetect" data-share-url="https://snowcreeksoftware.com/sigdetect" data-share-title="sigdetect">Share</a> &middot; <a href="https://github.com/shaunsauve/sigdetect">GitHub</a> &middot; <a href="privacy.html">Privacy</a> &middot; <a href="https://github.com/shaunsauve/sigdetect/issues">Report an issue</a></span>
     </div>
   </footer>
+  <script>
+    document.addEventListener('click', function(e) {
+      var link = e.target.closest('[data-share-url]');
+      if (!link) return;
+      e.preventDefault();
+      var title = link.getAttribute('data-share-title') || document.title;
+      var url = link.getAttribute('data-share-url');
+      var label = link.textContent;
+      function copied() {
+        link.textContent = 'Link copied';
+        setTimeout(function() { link.textContent = label; }, 1600);
+      }
+      if (navigator.share) {
+        navigator.share({ title: title, url: url }).catch(function() {});
+        return;
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(copied, function() { window.prompt('Copy this link', url); });
+        return;
+      }
+      window.prompt('Copy this link', url);
+    });
+  </script>
 </body>
 </html>
